@@ -1,0 +1,14 @@
+* text=auto eol=lf
+
+# 二进制：禁止换行或编码转换
+*.stl binary
+*.part binary
+*.onnx binary
+*.pdf binary
+*.rar binary
+*.7z binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.bin binary
+*.xlsx binary

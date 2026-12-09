@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "microduck-identification"
+version = "0.1.0"
+description = "MicroDuck 系统识别工具：闭环回放、保持对照、几何/CoM 诊断、板上阶跃"
+requires-python = ">=3.12,<3.13"
+# BAM 的 mujoco extra 只是为了它自己的示例；这里直接列 mujoco，避免拉到 mjlab。
+# 依赖全部来自 PyPI，不读本地仓库。注意 better-actuator-models 的 PyPI 1.0.1 与
+# 本地 bam 仓库同版本号但代码不同，历史结论的数字出自本地那份 —— 详见 requirements.txt。
+dependencies = [
+    "numpy",
+    "mujoco>=3.1,<4",
+    "onnxruntime",
+    "better-actuator-models==1.0.1",
+]
+
+[tool.setuptools]
+packages = ["mdid"]
+
+[tool.setuptools.package-data]
+mdid = ["py.typed"]

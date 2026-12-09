@@ -1,0 +1,11 @@
+# Windows 上 core.autocrlf 会把文本变 CRLF。MJCF 里 `apply_measured_inertials.py`
+# 的 marker / 正则匹配、以及各种字节级比较都按 LF 写的，统一钉死。
+* text=auto eol=lf
+
+# 二进制，禁止任何换行或编码转换。
+*.stl binary
+*.part binary
+*.onnx binary
+*.png binary
+*.jpg binary
+*.bin binary

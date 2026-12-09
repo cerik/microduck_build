@@ -1,0 +1,16 @@
+# 用 pip 或 uv 都行：
+#   uv venv .venv && uv pip install -r requirements.txt
+#   python -m venv .venv; .venv\Scripts\pip install -r requirements.txt
+#
+# 全部来自 PyPI，不读本地任何仓库 —— 已在隔离目录 + 全新 venv 上验证过。
+#
+# 版本上有两个坑：
+#   * BAM 的 python 上限是 <3.13，所以钉 3.12。
+#   * better-actuator-models 的 PyPI 1.0.1 与本地 bam 仓库的 1.0.1 **代码不同**
+#     （feetech/actuator.py 3.2 KB vs 6.2 KB），同一个 --hold 实验给出 tilt 4.3° vs 6.9°。
+#     历史结论里那些数（1.147 m / 10 s 等）出自本地那份。本工具以自己的实测为准，
+#     不追那两个数；要复现历史数字必须装本地那份。
+numpy
+mujoco>=3.1,<4
+onnxruntime
+better-actuator-models==1.0.1

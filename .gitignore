@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.uv/
+.pytest_cache/
+
+# servo-web runtime state
+servo/servo-web/logs/
+servo/servo-web/calib/
+servo/servo-web/poses/.trash/
+servo/servo-web/imu-jlink.json
+servo/servo-web/imu-jlink.local.json
+
+# imu200 runtime logs
+imu/imu200/logs/
+
+# Rust build output
+servo/hd1910-tester/target/
+
+# Radxa build downloads
+radxa/*.img
+radxa/*.img.xz
+radxa/u-boot-rk2410*.deb
+
+# Editors
+.vscode/
+.idea/
