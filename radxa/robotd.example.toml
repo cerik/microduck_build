@@ -1,0 +1,38 @@
+# 本套硬件在板子上实际生效的 robotd.toml（副本，供对照 / 灾难恢复）。
+#
+# 安装器只在 /etc/robot/robotd.toml **不存在**时写入这份内容；已存在就原样保留，
+# 因为那里面可能有操作者调过的标定值。注释更全的版本见同目录 robotd.reference.toml。
+#
+# 恢复出厂配置：
+#   sudo cp $HOME/duck-bundle/config/robotd.toml /etc/robot/robotd.toml
+#   sudo systemctl restart robotd
+
+[board]
+version = "zero3"
+
+[bus]
+port = "/dev/ttyS2"
+protocol = "feetech-sts"
+
+[bus.feetech]
+baud_rate = 1000000
+# 舵机的 D 增益必须先关成 0（寄存器 22 = EEPROM，51 = 运行），否则下面这组
+# gain / action_scale 走不起来：出厂 Kd = 40 会把编码器量化噪声放大成力矩抖动，
+# 站立电流翻倍，且执行器特性与策略训练用的模型不一致。详见
+# docs/bringup/02-舵机-配置与校准.md §3.6 与 servo/servo-web/servo_kd.py。
+p_scale = 0.5
+
+[bus.imu]
+source = "bus"
+device_id = 200
+gyro_lsb_per_dps = 16.4
+mount = [0.7071067811865476, 0.0, 0.7071067811865476, 0.0]
+
+[policy]
+# 12 × p_scale 0.5 = P 6，即训练名义刚度 kp_fw 5；action_scale 1.0 是训练值。
+# 2026-12-08 实测：Kd = 0 + 这一组参数，鸭子正常行走。把 gain 提到 27/40
+# （P 13.5/20，训练包络 [2.5, 10] 的 2–3 倍）会在一秒内发散 —— 不要那样调。
+gain = 12
+action_scale = 1.0
+head_lowpass = 1.0
+legs_lowpass = 1.0

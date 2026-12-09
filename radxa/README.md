@@ -18,6 +18,10 @@
 | `镜像使用说明.md` | 给 release 里那张镜像用的：烧卡、USB 串口登录、连 WiFi、换引导救别的批次的板子 |
 | `make-card.ps1` | Windows 右键「使用 PowerShell 运行」，选下载的 `.img.xz`，出一个 `xxx-鸭子卡.img`，Rufus 烧它 |
 | `build-armbian-card.sh` | 实际干活的脚本，Linux / WSL 里 `sudo bash build-armbian-card.sh xxx.img.xz card.conf` |
+| `robotd.example.toml` | 这版硬件的 `robotd.toml` 示例（Kd=0、gain=12、IMU mount 等） |
+| `tools/wifi-set.py` | 板端 netplan 换 WiFi / 增加网络 / 列出当前配置 |
+| `tools/fixed-ip.py` | 两个网络各要一个固定地址时的 netplan 配置 |
+| `tools/serial-console.ps1` | Windows 通过 USB-C 115200 串口登录并执行命令 |
 
 镜像用 **Armbian 26.2.1 trixie vendor 6.1.115 minimal**（Pollen 官方指定；国内镜像站只剩 26.8.1，
 26.2.1 在 `https://fi.mirror.armbian.de/archive/radxa-zero3/archive/`）。瑞莎引导程序从

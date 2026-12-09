@@ -5,6 +5,9 @@ __pycache__/
 .uv/
 .pytest_cache/
 
+# 文档导出产物
+docs/manual_pdf/
+
 # servo-web runtime state
 servo/servo-web/logs/
 servo/servo-web/8081.log
