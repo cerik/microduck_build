@@ -49,8 +49,13 @@ DUMP_END = max(REGISTERS) + 1   # 87：寄存器表最后一个地址 86
 
 
 def sign15(v):
-    """BIT15 是方向位的 16 位量（位置、速度、电流）。"""
+    """BIT15 是方向位的 16 位量（速度、电流、偏移）；位置用 wrap_pos。"""
     return -(v & 0x7FFF) if v & 0x8000 else v
+
+
+def wrap_pos(v):
+    """位置 56/42：低 15 位是多圈计数，折回单圈 0–4095（与 robotd 的 angle_from_raw 一致）。"""
+    return (v & 0x7FFF) % 4096
 
 
 def sign10(v):
@@ -248,9 +253,9 @@ class FeetechBus:
         pos, spd, load = struct.unpack_from("<HHH", p, 0)
         goal, cur = struct.unpack_from("<HH", p, 11)
         return {
-            "err": err, "pos": sign15(pos), "speed": sign15(spd), "load": sign10(load),
+            "err": err, "pos": wrap_pos(pos), "speed": sign15(spd), "load": sign10(load),
             "volt": p[6] / 10.0, "temp": p[7], "status": p[9], "moving": p[10],
-            "goal": sign15(goal), "current_ma": sign15(cur) * 6.5,
+            "goal": wrap_pos(goal), "current_ma": abs(sign15(cur)) * 6.5,
             "status_text": "".join(n for b, n in STATUS_BITS.items() if p[9] >> b & 1) or "",
         }
 

@@ -160,12 +160,18 @@ class TorqueAndSpeedTests(unittest.TestCase):
         self.assertEqual(self.bus.goal[20], 1234)
         self.assertEqual((self.bus.acc_reg[20], self.bus.speed_reg[20]), (0, 3000))
 
+    def test_goals_profile_converts_steps_per_second_with_the_phase_unit(self):
+        self.bus.pos[20] = 2048.0
+        with patch.object(server, "SPEED_UNIT", 50.0):
+            server.handle({"op": "goals_profile", "goals": {"20": 3048}, "seconds": 1, "acc": 30})
+        self.assertEqual(self.bus.speed_reg[20], 20)   # 1000 步/秒 ÷ 50 步/单位
+
 
 class ConnectReadOnlyTests(unittest.TestCase):
     def test_connect_preserves_existing_motion_settings_and_only_sends_reads(self):
         from sim_bus import SimSerial
 
-        for phase, unit, max_speed in [(52, 1.0, 3000), (0, 50.0, 60), (12, 1.0, 0)]:
+        for phase, unit, max_speed in [(52, 50.0, 60), (0, 1.0, 3000), (12, 50.0, 0)]:
             with self.subTest(phase=phase), contextlib.ExitStack() as stack:
                 port = SimSerial([20, 21])
                 for servo in port.servos.values():

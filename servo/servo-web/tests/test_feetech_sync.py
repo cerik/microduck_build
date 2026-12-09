@@ -1,7 +1,8 @@
 """Exercise real packet parsing when one sync-read reply is missing or reordered."""
+import struct
 import unittest
 
-from feetech import FeetechBus, BusError
+from feetech import FeetechBus, BusError, wrap_pos
 
 
 def reply(sid, data=b'\x00\x08', error=0):
@@ -73,6 +74,20 @@ class SyncReadTests(unittest.TestCase):
         bus = FeetechBus(None, ser=ReplySerial(reply(24)))
         with self.assertRaises(BusError):
             bus.read(23, 56, 2)
+
+
+class StateDecodeTests(unittest.TestCase):
+    def test_position_wraps_to_one_turn_and_current_is_a_magnitude(self):
+        p = bytearray(15)
+        struct.pack_into("<H", p, 0, 0x1F0B)   # 7947 = 3851 + one full turn
+        struct.pack_into("<H", p, 11, 0x1F0B)  # goal likewise
+        struct.pack_into("<H", p, 13, 0x800A)  # -10 current counts
+        st = FeetechBus._decode_state(0, bytes(p))
+        self.assertEqual(st["pos"], 3851)
+        self.assertEqual(st["goal"], 3851)
+        self.assertEqual(st["current_ma"], 65.0)   # 10 × 6.5 mA, sign not shown
+        self.assertEqual(wrap_pos(4096), 0)
+        self.assertEqual(wrap_pos(0x9F0B), 3851)
 
 
 if __name__ == '__main__':

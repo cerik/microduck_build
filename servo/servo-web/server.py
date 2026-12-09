@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # 调试台版本。改了前端或后端就加一：index.html 里的 PAGE_VERSION 要跟这里一样，
 # 页面连上后会比对，不一样就提示"页面是旧的，Ctrl+F5"。改动记在 README 的「版本」一节。
-VERSION = "0.15.8"
+VERSION = "0.15.9"
 DEFAULT_IDS = "20-24,30-34,10-14"
 JOINT_NAMES = {
     20: "left_hip_yaw", 21: "left_hip_roll", 22: "left_hip_pitch", 23: "left_knee", 24: "left_ankle",
@@ -64,7 +64,7 @@ class FakeBus:
     所以姿势、滑块、序列、灵动在 3D 里的快慢跟真机一样。扭矩默认开，没接串口也能直接看它动；
     扭矩关了就停在原地（没有重力，不会往下掉）。"""
 
-    MAX_SPEED = 3000                  # 步/秒：HD-1910 满速约这么多，跟 MAX_SPEED_REG 一致
+    MAX_SPEED = 3000                  # 步/秒：HD-1910 满速约这么多；相位 52 时寄存器 46 写 60
     ACC_UNIT = 8.7 * 4096 / 360       # 寄存器 41 一个单位 = 8.7°/s²，换成 步/s²
     ACC_MAX = 254 * ACC_UNIT          # 41 写 0 = 不限加速度，按最大算
 
@@ -270,8 +270,10 @@ LEVEL_TAG = {"info": "", "warn": "[警告]", "error": "[错误]", "debug": "[调
 _log_io = threading.Lock()
 STREAM_HZ = 50
 FAKE_STREAM_HZ = 30    # 模拟模式不占总线，推快一点，3D 动起来顺
-SPEED_UNIT = 1.0   # 速度寄存器 46 一个单位 = 多少步/秒：相位 18 BIT2=1 → 1（0.0146 rpm），BIT2=0 → 50（0.732 rpm）
-MAX_SPEED_REG = 3000   # "不限速"写多少：相位 BIT3=1 时 0 = 最快；BIT3=0 时 0 = 停，得写个大数（HD-1910 满速约 3000 步/秒）
+# 速度寄存器 46 一个单位 = 多少步/秒：相位 18 BIT2=1 → 50（0.732 rpm），BIT2=0 → 1（0.0146 rpm）。
+# HD-1910 出厂相位 52，BIT2=1；跟 robotd bus_feetech.rs 的 speed_scale 一致。
+SPEED_UNIT = 50.0
+MAX_SPEED_REG = 60   # 相位 BIT3=1 时写 0 = 最快；BIT3=0 时写 3000 / SPEED_UNIT（相位 52 时 60）
 STREAM_LAST = {}       # goals_stream 上一帧给每颗的目标，用来算这一帧该多快
 
 
@@ -292,11 +294,12 @@ def read_phase():
         return
     try:
         ph = BUS.read_u8(PRESENT[0], 18)
-        SPEED_UNIT = 1.0 if ph & 0x04 else 50.0
-        MAX_SPEED_REG = 0 if ph & 0x08 else int(3000 / SPEED_UNIT)
+        SPEED_UNIT = 50.0 if ph & 0x04 else 1.0
+        MAX_SPEED_REG = 0 if ph & 0x08 else int(round(3000 / SPEED_UNIT))
         log(f"相位 18 = {ph}（BIT2={'1' if ph & 4 else '0'} → 速度单位 {SPEED_UNIT:g} 步/秒；BIT3={'1 速度0=最快' if ph & 8 else '0 速度0=停'} → 不限速写 {MAX_SPEED_REG}）")
     except Exception as e:
-        log(f"读相位失败，速度单位按 1 步/秒：{type(e).__name__}: {e}", "系统", "warn", exc=True)
+        SPEED_UNIT, MAX_SPEED_REG = 50.0, 60
+        log(f"读相位失败，速度单位按 50 步/秒（HD-1910 出厂值）：{type(e).__name__}: {e}", "系统", "warn", exc=True)
 
 
 def list_ports():
@@ -484,7 +487,7 @@ def backup_calibration(ids):
     for i in ids:
         try:
             ver = BUS.read(i, 0, 5)[1]
-            rows[str(i)] = {"offset": BUS.read_u16(i, 31), "pos": feetech.sign15(BUS.read_u16(i, 56)),
+            rows[str(i)] = {"offset": BUS.read_u16(i, 31), "pos": feetech.wrap_pos(BUS.read_u16(i, 56)),
                             "torque": BUS.read_u8(i, 40), "lock": BUS.read_u8(i, 55), "firmware": f"{ver[0]}.{ver[1]}"}
         except Exception as e:
             rows[str(i)] = {"error": f"{type(e).__name__}: {e}"}
@@ -553,7 +556,7 @@ def read_off(i):
 
 
 def read_pos(i):
-    return feetech.sign15(BUS.read_u16(i, 56))
+    return feetech.wrap_pos(BUS.read_u16(i, 56))
 
 
 def write_off(i, v):
@@ -1046,7 +1049,7 @@ def torque_on_aligned(ids):
         try:
             for _ in range(2):
                 BUS.write_u16(i, 42, enc_sm(p))
-                got = feetech.sign15(BUS.read_u16(i, 42))
+                got = feetech.wrap_pos(BUS.read_u16(i, 42))
                 if got == p:
                     aligned[i] = p
                     break

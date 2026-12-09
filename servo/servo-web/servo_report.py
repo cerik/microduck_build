@@ -95,8 +95,8 @@ def examine(bus, sid):
         # 38 / 35 的单位按 10 ms 换算，报告里原值也写上（单位没在真机上核过）
         "protect_ma": round(v[28] * 6.5), "overcurrent_raw": v[38], "protect_time_raw": v[35],
         "overload_pct": v[36], "max_torque": v[16], "torque_limit": v[48],
-        "angle_limit": (v[9], v[11]), "offset": s15(v[31]), "pos": s15(v[56]), "goal": s15(v[42]),
-        "current_ma": round(s15(v[69]) * 6.5), "load_pct": feetech.sign10(v[60]) / 10,
+        "angle_limit": (v[9], v[11]), "offset": s15(v[31]), "pos": feetech.wrap_pos(v[56]), "goal": feetech.wrap_pos(v[42]),
+        "current_ma": round(abs(s15(v[69])) * 6.5), "load_pct": feetech.sign10(v[60]) / 10,
         "torque_on": v[40], "lock": v[55], "mode": v[33], "baud": v[6], "reply_level": v[8],
         "kd_ee": v[22], "kd_sr": v[51],
     })
