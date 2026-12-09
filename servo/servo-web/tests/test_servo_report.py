@@ -1,5 +1,5 @@
 """舵机体检（servo_report.py）：对着协议级模拟器跑，确认判据对、而且一个写指令都不发。
-Run: python -m pytest -q test_servo_report.py
+Run: python -m pytest -q tests/test_servo_report.py
 """
 import contextlib
 import io
@@ -26,6 +26,7 @@ class ReportTests(unittest.TestCase):
         sv[23].off = -300
         for s in sv.values():
             s.r[14], s.r[15] = 84, 40                  # 电压窗口 4.0–8.4 V；模拟器电压 7.4 V
+            s.r[22] = s.r[51] = 0                      # 体检基线：Kd 已按标定写成 0
         self.sent = []
         handle = self.port._handle
         self.port._handle = lambda sid, instr, p: (self.sent.append(instr), handle(sid, instr, p))[1]
@@ -51,6 +52,13 @@ class ReportTests(unittest.TestCase):
         self.assertIn("在线 3/4 颗；有红项的 3 颗", md)
         raw = json.load(open(base + ".json", encoding="utf-8"))
         self.assertEqual(len(raw["servos"][0]["raw"]), feetech.DUMP_END)
+
+    def test_flags_nonzero_kd(self):
+        sv = {s.id: s for s in self.port.servos.values()}
+        sv[20].r[22] = 40
+        sv[20].r[51] = 40
+        _, rows, _ = self.run_report()
+        self.assertTrue(any("D 增益（Kd）非 0" in x for x in rows[20]["red"]))
 
     def test_read_only(self):
         self.run_report()

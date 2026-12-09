@@ -17,6 +17,19 @@ Microduck（飞特 HD-1910 版）的**装机、检测、标定、部署工具集
 | `identification/` | 系统辨识与闭环验收：`board_check` / `step_resp` / `analyze_walk` / `rollout` 等 |
 | `docs/飞特资料/` | 飞特 SCS 协议、STS/SMS 内存表、十六进制指令生成表 |
 
+## 工具边界（避免重复选错）
+
+| 要做什么 | 首选 | 说明 |
+|---|---|---|
+| 图形化调试、0x0B 校准、3D | `servo/servo-web` | 浏览器 + pyserial |
+| 无头扫描 / 寄存器 / PID | `servo/hd1910-tester` | Rust CLI，适合板端或无浏览器环境 |
+| Windows 只读体检 | `servo/servo-web/servo_report.py` | 含 Kd 非 0 报警 |
+| 板端 60 秒总检 | `identification/tools/board_check.py` | 舵机 + robotd + IMU |
+| IMU 小板一致性 | `imu/imu200` | 独立 CLI + 模拟器 |
+| IMU 在网页里叠加 | `servo/servo-web --imu-bus/--imu-swd/--imu-jlink` | 与 `imu200` 共用判据 |
+| 单关节阶跃 | `identification/tools/step_resp.py` | 纯 stdlib，上板跑 |
+| 厂商 Windows GUI | `servo/feetech-fd` | 备用；与 servo-web 功能重叠 |
+
 ## 场景速查
 
 ### 1. 检测 / 校准 IMU
@@ -43,7 +56,9 @@ sudo python3 identification/tools/board_check.py --all
 # 网页调试台：滑块、3D、0x0B 一键校准、改 ID、寄存器导出/写入
 cd servo/servo-web
 python server.py --port COM5
-python servo_report.py --port COM5    # 只读体检（保护、温度、电压、电流、偏移、限位）
+python servo_report.py --port COM5    # 只读体检（保护、温度、电压、电流、偏移、限位、Kd）
+python servo_kd.py --port COM5        # 干跑：检查 Kd 是否为 0（D 增益，必须 0）
+python servo_kd.py --port COM5 --apply  # 写 EEPROM 22 + 运行 51
 python selftest.py                    # 协议级模拟器自检，不接硬件
 
 # HD-1910 寄存器 / 参数 CLI
@@ -61,6 +76,9 @@ python fold_contact.py --mjcf <microduck_rl>/src/mjlab_microduck/robot/microduck
 ```
 
 Windows 现场调试：解压 `servo/feetech-fd/FD1.9.8.5(250729).7z`，波特率 1000000，选 COM 口。
+
+**HD-1910 必做参数**：Kd（D 增益，EEPROM `22` / 运行 `51`）必须为 `0`；P（`21/50`）不是 0，保持 20。
+`/etc/robot/robotd.toml` 用 `[policy] gain=12`、`action_scale=1.0`（`12 × p_scale 0.5 = P 6`）。详见 [servo-web README](servo/servo-web/README.md) 的「HD-1910 必做参数」。
 
 ### 3. 检测 robot 配置
 

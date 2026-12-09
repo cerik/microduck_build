@@ -28,8 +28,9 @@
 | 执行器 kt / R / 摩擦 / 延迟 | ✅ 有 | `1910_m6.json`，BAM m6 台架拟合（单颗、离线） |
 | 关节方向符号 | ✅ 有 | HD-1910 与 XL330 **全部 15 轴反向**（实测 2026-09-20） |
 | 零位 offset | ✅ 有 | 舵机 EEPROM reg 31，调试台标定 |
+| 舵机 D 增益（Kd） | ✅ 已确认 | 必须 **0**（EEPROM reg 22 + 运行 reg 51）；出厂 40，不关会「站着稳、一走就散」。工具：`servo/servo-web/servo_kd.py` |
 | 每段质量 / CoM / 惯量 | ⚠️ 两份互相矛盾 | 训练模型 771.5 g（已按实测打过补丁、CoM 前移 7.5 mm）；robotd 用的 `kinematics/assets/alpha/robot_walk.xml` 仍求和 744.36 g —— **差 27 g** |
-| 闭环刚度 = f(P) | ❌ 无 | 部署 P=20，训练 `kp_fw=5.0`，模型 `kp=0.55 Nm/rad`，三者从未建立对应 |
+| 闭环刚度 = f(P) | ⚠️ 部分确认 | 2026-12-08 实机：Kd 40→0、robotd `gain=12`、`action_scale=1.0` 后正常行走；P（reg 21/50）保持 20，**不是 0**。P=20 与 `kp_fw=5` 的对应仍待台架测 |
 | 背隙 | ⚠️ 有机制、无实测值 | `add_backlash.py` + `robot_*_backlash.xml` + 训练 DR ≈2°；数据手册 `HD1910_GEAR_BACKLASH_DEG = 0.5`；**实机从未测**，且主线 `scene_walk` 未启用 |
 | 脚底摩擦 µ | ❌ 无实测 | 不是 MuJoCo 默认值，而是 `microduck_constants.py` 里 `FULL_COLLISION.friction=(1.0,)` 显式写死 |
 | 真实端到端延迟 | ❌ 无实测，但**训练已覆盖** | 训练 `delay_min/max_lag=3/6` 物理步 × dt 0.005 s = **15–30 ms**；实机估计 16–26 ms，落在包络内 |

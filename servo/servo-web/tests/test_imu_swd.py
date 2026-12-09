@@ -1,7 +1,7 @@
 """SwdReader（pyOCD：ST-Link / DAPLink）测试。
 
 用假的 pyocd 模块，不打开真探针、不接板子。
-Run: python -m pytest -q test_imu_swd.py
+Run: python -m pytest -q tests/test_imu_swd.py
 """
 import contextlib
 import io

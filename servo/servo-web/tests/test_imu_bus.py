@@ -2,7 +2,7 @@
 
 两层：BusImuService 的判据（跟主控 / imu200.py 同一套），以及 server 的状态轮询
 走真的 feetech.py + 协议级模拟器 sim_bus + 假小板 imu200.SimImu200。不接硬件。
-Run: python -m pytest -q test_imu_bus.py
+Run: python -m pytest -q tests/test_imu_bus.py
 """
 import contextlib
 import io
@@ -18,7 +18,7 @@ import imu_bus
 import server
 from sim_bus import SimSerial
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "imu200"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "imu", "imu200"))
 import imu200  # noqa: E402
 
 JOINTS = [20, 21, 22, 23, 24, 30, 31, 32, 33, 34, 10, 11, 12, 13, 14]

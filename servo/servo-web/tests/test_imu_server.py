@@ -1,6 +1,6 @@
 """Optional IMU integration tests; fake servos and synthetic IMU only.
 
-Run: python -m unittest -v test_imu_server
+Run: python -m pytest -q tests/test_imu_server.py
 Requires httpx for Starlette's TestClient; never connects to J-Link or serial.
 """
 import contextlib

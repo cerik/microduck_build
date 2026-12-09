@@ -1,9 +1,9 @@
-// No npm install or WebGL required: node --test test_imu_attitude.cjs
+// No npm install or WebGL required: node --test tests/test_imu_attitude.cjs
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, 'imu_attitude.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'imu_attitude.js'), 'utf8');
 const modulePromise = import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const I = [0, 0, 0, 1], H = Math.SQRT1_2;
 const packet = (overrides={}) => ({type:'imu', mode:'live', connected:true, status:'live', live:true,

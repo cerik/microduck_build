@@ -266,7 +266,7 @@ def run_stage_a(port: str, baud: int, manage_robotd: bool, out_dir: str) -> None
             if goal_ma > 0 and goal_ma < 1500:
                 issues.append(f"#{sid} ({jname}): SRAM goal_current reg44={goal_ma} mA < 1500 mA (derated!)")
             if sr_kd > 0 or ee_d > 0:
-                issues.append(f"#{sid} ({jname}): firmware D-gain non-zero (reg22={ee_d}, reg51={sr_kd}); BAM training assumes Kd=0")
+                issues.append(f"#{sid} ({jname}): firmware D-gain non-zero (reg22={ee_d}, reg51={sr_kd}); BAM training assumes Kd=0 -> run servo_kd.py --apply")
             if mem[30] != 1:
                 issues.append(f"#{sid} ({jname}): angle resolution reg30={mem[30]} != 1")
             if cur_ma > 800:

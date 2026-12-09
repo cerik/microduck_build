@@ -1,6 +1,6 @@
 """模拟模式：虚拟舵机按速度 / 加速度走梯形曲线，页面上接 / 拔虚拟 IMU 小板。不接硬件。
 还有 0.15.0 审查修的：开扭矩先对齐目标、收尾不改目标、模拟校准不碰真的 calib/ 和 poses/。
-Run: python -m pytest -q test_sim.py
+Run: python -m pytest -q tests/test_sim.py
 """
 import asyncio
 import contextlib

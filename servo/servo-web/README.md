@@ -23,7 +23,7 @@
 - 日志分 系统 / 总线 / 运动 / 校准 / 寄存器 / 姿态 / 方向 / IMU / 页面，警告、错误标色并计数，可按类筛选、只看警告错误、一键复制。每条同时写进 `logs/servo-web-日期.log`，出错的带 traceback；校准每颗一行：读数前后、偏移前后、每一步的应答。出问题把这个文件发过来就能查
 - `sync_read` 时序测试：15 颗一次读 200 遍，报 min / avg / p99 / max 和失败数
 - 舵机体检（命令行，**只读**）：`python servo_report.py --port COM5`，读出每颗的保护开关（卸载条件 19）、状态位、温度、电压、电流、偏移、角度限位，按《调试记录》第 5 步判红黄，存成 `logs/体检-时间.md` 和同名 `.json`（0–86 原值）。只接一颗用 `--ids 21`，不知道 ID 用 `--scan-all`。串口不能同时被调试台或 FD 占着
-- 远程排查：[`远程排查交接.md`](远程排查交接.md) 是写给另一台电脑上的 Claude Code 的流程（体检 → 单颗排查 → 开保护 → 折叠校准），在那边说「先读 tools/servo-web/远程排查交接.md，按里面的流程带我做」
+- 远程排查：[`远程排查交接.md`](远程排查交接.md) 是写给另一台电脑上的 Claude Code 的流程（体检 → 单颗排查 → 开保护 → 折叠校准），在那边说「先读 servo/servo-web/远程排查交接.md，按里面的流程带我做」
 - 自检：`python selftest.py`，不接舵机。[`sim_bus.py`](sim_bus.py) 是协议级的 HD-1910 模拟器（按字节收发飞特包，模拟锁、扭矩、0x0B、HD-1910 不认 128、偏移、掉线），让真实的 `feetech.py` + `server.py` 把校准、撤销、改 ID、写寄存器、导出都跑一遍。改了跟舵机打交道的代码先跑它再上真机
 - 后端不依赖飞特 SDK，[`feetech.py`](feetech.py) 直接按 2026 版协议手册发包（[`docs/飞特资料/`](../../docs/飞特资料/)），一百多行
 
@@ -139,11 +139,18 @@ python server.py --port COM5 --imu-swd                      # 舵机串口 + 真
 ```bash
 pip install -r requirements-test.txt
 python selftest.py
-python -m pytest test_feetech_sync.py test_imu_bridge.py test_imu_server.py test_imu_swd.py test_imu_bus.py test_sim.py test_servo_report.py
-node --test test_imu_attitude.cjs
+python -m pytest tests
+node --test tests/test_imu_attitude.cjs
 ```
 
 Node.js 只用于前端数学测试，正常使用调试台不需要。固件主机测试与历史实板记录见 [VALIDATION.md](../../imu/imu_to_dxl/firmware/VALIDATION.md)。
+
+## HD-1910 必做参数（2026-12-08 结论）
+
+- **Kd = 0（必须）**：D 增益，EEPROM 寄存器 `22` + 运行寄存器 `51`。出厂 40；不关会「站着稳、一走就散」。用 `python servo_kd.py --port COM5` 干跑，确认后加 `--apply`；写完用 0x08 REBOOT 或断电，再跑一次应显示「已经是该值」。
+- **P 不是 0**：位置环 P 是寄存器 `21/50`，保持原值（本机是 20）。P=0 会关掉位置环；真正必须为 0 的是 D。
+- **策略侧**：`/etc/robot/robotd.toml` 的 `[policy] gain = 12`、`action_scale = 1.0`（`12 × p_scale 0.5 = P 6`，约 `kp_fw 5`）。不要用 gain 27/40。
+- `servo_report.py` 会把 Kd 非 0 标红；`identification/tools/board_check.py` 也会检查。
 
 ## 注意
 
@@ -197,14 +204,15 @@ Node.js 只用于前端数学测试，正常使用调试台不需要。固件主
 | `server.py` | HTTP + WebSocket 服务，starlette + uvicorn |
 | `feetech.py` | 飞特协议：PING / READ / WRITE / SYNC_READ / SYNC_WRITE / REBOOT，寄存器名表 |
 | `sim_bus.py` / `selftest.py` | 协议级舵机模拟器 / 后端自检 |
-| `servo_report.py` / `test_servo_report.py` | 舵机体检（只读）/ 对着 `sim_bus` 的测试 |
+| `servo_report.py` / `tests/test_servo_report.py` | 舵机体检（只读，含 Kd 非 0 报警）/ 对着 `sim_bus` 的测试 |
+| `servo_kd.py` | 把 15 颗的 D 增益写成 0（EEPROM 22 + 运行 51）；不加 `--apply` 只读 |
 | `远程排查交接.md` | 给另一台电脑上的 AI 的排查、校准流程 |
 | `logs/` `calib/` | 运行日志、校准前的偏移备份，本机的，不进仓库 |
 | `index.html` | 单文件前端，three.js 从 CDN 来 |
-| `imu_bridge.py` / `test_imu_bridge.py` | J-Link / pyOCD 读取、固件验证、样本解码及无硬件测试 |
-| `test_imu_swd.py` | `--imu-swd`（pyOCD）读取器测试：用假 pyocd 模块，不接探针 |
-| `imu_bus.py` / `test_imu_bus.py` | `--imu-bus`：从舵机总线解 ID 200 的块、出列/重试、假小板；测试走真 `feetech.py` + `sim_bus` + `imu200.SimImu200` |
-| `imu_attitude.js` / `test_imu_attitude.cjs` | IMU 四元数、安装方向与显示参考转换及回归测试 |
-| `imu-jlink.example.json` / `test_imu_server.py` | 个人配置模板 / 现有服务的 IMU 整合测试 |
+| `imu_bridge.py` / `tests/test_imu_bridge.py` | J-Link / pyOCD 读取、固件验证、样本解码及无硬件测试 |
+| `tests/test_imu_swd.py` | `--imu-swd`（pyOCD）读取器测试：用假 pyocd 模块，不接探针 |
+| `imu_bus.py` / `tests/test_imu_bus.py` | `--imu-bus`：从舵机总线解 ID 200 的块、出列/重试、假小板；测试走真 `feetech.py` + `sim_bus` + `imu200.SimImu200` |
+| `imu_attitude.js` / `tests/test_imu_attitude.cjs` | IMU 四元数、安装方向与显示参考转换及回归测试 |
+| `imu-jlink.example.json` / `tests/test_imu_server.py` | 个人配置模板 / 现有服务的 IMU 整合测试 |
 | `build_model.py` | MuJoCo XML + STL → `model/model.json` + `model/meshes.bin`（顶点 int16 量化，21 MB 变 2.9 MB） |
 | `model/` | 生成好的模型，14 个关节 |

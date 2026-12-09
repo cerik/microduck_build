@@ -8,6 +8,8 @@
 报告写在 logs/体检-日期-时间.md（给人看）和同名 .json（每颗 0–86 寄存器原值）。
 串口不能同时被调试台（server.py）或 FD 占着，先关掉它们。
 判据按《调试记录》第 5 步：过热（4）、过流（8）、过压（1）三个保护都要开，没开标红。
+2026-12-08 结论：D 增益（Kd，EEPROM 22 / 运行 51）必须为 0，非 0 标红；
+必须为 0 的是 D，不是 P。P（21/50）保持原值，不要设 0。
 """
 import argparse
 import json
@@ -71,6 +73,7 @@ def examine(bus, sid):
         "angle_limit": (v[9], v[11]), "offset": s15(v[31]), "pos": s15(v[56]), "goal": s15(v[42]),
         "current_ma": round(s15(v[69]) * 6.5), "load_pct": feetech.sign10(v[60]) / 10,
         "torque_on": v[40], "lock": v[55], "mode": v[33], "baud": v[6], "reply_level": v[8],
+        "kd_ee": v[22], "kd_sr": v[51],
     })
     missing = [BITS[b] for b in MUST if not v[19] & b]
     if missing:
@@ -86,6 +89,10 @@ def examine(bus, sid):
         row["yellow"].append(f"温度 {v[63]} °C，偏高（上限 {v[13]} °C 断扭矩）")
     if abs(row["offset"]) > 200:
         row["yellow"].append(f"偏移 {row['offset']} 步（{row['offset'] * 360 / 4096:+.1f}°），很大：装舵盘时差了好几个齿，或者转了半圈")
+    if v[22] != 0 or v[51] != 0:
+        row["red"].append(
+            f"D 增益（Kd）非 0：reg22={v[22]}、reg51={v[51]}；训练模型假设 Kd=0，"
+            f"必须写 0（servo_kd.py --apply）")
     if v[33] != 4:
         row["yellow"].append(f"运行模式 33 = {v[33]}，调试记录要求 4（纯位置 PD）")
     if (v[9], v[11]) == (0, 4095):
@@ -98,15 +105,15 @@ def report_md(rows, port, t):
     online = [r for r in rows if r["online"]]
     reds = [r for r in rows if r["red"]]
     L.append(f"**在线 {len(online)}/{len(rows)} 颗；有红项的 {len(reds)} 颗**" + (f"：{' '.join(str(r['id']) for r in reds)}" if reds else ""))
-    L += ["", "| ID | 关节 | 在线 | 卸载条件 19 | 状态 65 | 温度 | 电压 | 电流 | 读数 | 偏移 | 扭矩 | 固件 |",
-          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    L += ["", "| ID | 关节 | 在线 | 卸载条件 19 | 状态 65 | 温度 | 电压 | 电流 | 读数 | 偏移 | 扭矩 | Kd 22/51 | 固件 |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         if not r["online"]:
-            L.append(f"| {r['id']} | {r['name']} | ✗ | | | | | | | | | |")
+            L.append(f"| {r['id']} | {r['name']} | ✗ | | | | | | | | | | |")
             continue
         L.append(f"| {r['id']} | {r['name']} | ✓ | {r['unload']}（{bits_text(r['unload'])}） | {r['status']}（{bits_text(r['status'])}） "
                  f"| {r['temp_c']} °C | {r['volt']:.1f} V | {r['current_ma']} mA | {r['pos']} | {r['offset']:+d} "
-                 f"| {'开' if r['torque_on'] else '关'} | {r['firmware']} |")
+                 f"| {'开' if r['torque_on'] else '关'} | {r['kd_ee']}/{r['kd_sr']} | {r['firmware']} |")
     L += ["", "## 每颗的问题", ""]
     for r in rows:
         items = [f"- 🔴 {x}" for x in r["red"]] + [f"- 🟡 {x}" for x in r["yellow"]] + [f"- {x}" for x in r["info"]]
