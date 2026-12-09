@@ -29,12 +29,14 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocketDisconnect
 
 import feetech
+import servo_kd
+import servo_report
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # 调试台版本。改了前端或后端就加一：index.html 里的 PAGE_VERSION 要跟这里一样，
 # 页面连上后会比对，不一样就提示"页面是旧的，Ctrl+F5"。改动记在 README 的「版本」一节。
-VERSION = "0.15.7"
+VERSION = "0.15.8"
 DEFAULT_IDS = "20-24,30-34,10-14"
 JOINT_NAMES = {
     20: "left_hip_yaw", 21: "left_hip_roll", 22: "left_hip_pitch", 23: "left_knee", 24: "left_ankle",
@@ -75,7 +77,11 @@ class FakeBus:
         self.torque = {i: 1 for i in ids}
         self.offset = {i: 0 for i in ids}
         self.locked = {i: 1 for i in ids}   # 出厂锁着
-        self.regs = {}                      # 其它寄存器随便写随便读，(id, 地址) -> 值
+        # 其它寄存器随便写随便读，(id, 地址) -> 值。
+        # 出厂 D 增益 = 40（EEPROM 22 + 运行 51），P = 32（21/50），模拟真实需要关 Kd 的状态。
+        self.regs = {}
+        for i in ids:
+            self.regs.update({(i, 21): 32, (i, 22): 40, (i, 50): 32, (i, 51): 40, (i, 52): 0})
         self.stats = {"tx": 0, "rx_ok": 0, "timeout": 0, "bad_checksum": 0, "bad_id": 0}
         self.imu200 = None                  # 模拟 IMU 时挂一个 imu_bus.FakeImu200，答 ID 200
         self._t = time.monotonic()
@@ -195,7 +201,22 @@ class FakeBus:
 
     def dump(self, sid):
         raw = [0] * feetech.DUMP_END
-        raw[5], raw[8], raw[21], raw[22], raw[33], raw[55] = sid, 1, 32, 32, 4, self.locked.get(sid, 1)
+        raw[0], raw[1], raw[3], raw[4] = 3, 46, 3, 10
+        raw[5], raw[6], raw[8] = sid, 0, 1
+        raw[9], raw[11] = 0, 4095
+        raw[13], raw[14], raw[15] = 70, 84, 40
+        raw[16] = 1000
+        raw[18], raw[21], raw[33], raw[55] = 52, 32, 4, self.locked.get(sid, 1)
+        raw[19] = 1 + 4 + 8 + 32              # 过热/过流/过压/过载保护都开
+        raw[22] = self.regs.get((sid, 22), 40)
+        raw[28] = 500                         # 保护电流 500 × 6.5 mA = 3250 mA
+        raw[35], raw[36] = 50, 100            # 保护时间 / 过载扭矩
+        raw[48] = 1000                        # 转矩限制
+        raw[50] = self.regs.get((sid, 50), 32)
+        raw[51] = self.regs.get((sid, 51), 40)
+        raw[52] = self.regs.get((sid, 52), 0)
+        raw[62], raw[63] = 74, 30             # 7.4 V / 30 °C
+        raw[65] = 0
         if sid in self.pos:
             off, pos = enc_sm(self.offset[sid]), enc_sm(int(round(self.pos[sid])))
             raw[31], raw[32], raw[40], raw[56], raw[57] = off & 0xFF, off >> 8, self.torque[sid], pos & 0xFF, pos >> 8
@@ -1124,6 +1145,113 @@ def _set_sim_imu(mode):
     return imu_config_frame()
 
 
+ROBOTD_TOML = os.environ.get("ROBOTD_TOML", "/etc/robot/robotd.toml")
+
+
+def read_robotd_config():
+    """板端只读：/etc/robot/robotd.toml 的关键参数。不在板端或读不到就明确返回不可用。"""
+    path = ROBOTD_TOML
+    if not os.path.isfile(path):
+        return {"type": "robotd_config", "available": False, "path": path,
+                "reason": "文件不存在（不在板端，或 robotd 未安装）"}
+    try:
+        import tomllib
+        with open(path, "rb") as fh:
+            data = tomllib.load(fh)
+    except Exception as e:
+        return {"type": "robotd_config", "available": False, "path": path,
+                "reason": f"{type(e).__name__}: {e}"}
+    policy = data.get("policy") or {}
+    bus_cfg = (data.get("bus") or {}).get("feetech") or {}
+    gain = policy.get("gain")
+    p_scale = bus_cfg.get("p_scale", policy.get("p_scale"))
+    action_scale = policy.get("action_scale")
+    p_reg = None
+    if isinstance(gain, (int, float)) and isinstance(p_scale, (int, float)):
+        p_reg = round(gain * p_scale, 2)
+    checks = []
+
+    def chk(name, got, want):
+        ok = isinstance(got, (int, float)) and abs(got - want) < 1e-9
+        checks.append({"name": name, "got": got, "want": want, "ok": ok})
+
+    chk("policy.gain", gain, 12)
+    chk("bus.feetech.p_scale", p_scale, 0.5)
+    chk("policy.action_scale", action_scale, 1.0)
+    return {"type": "robotd_config", "available": True, "path": path,
+            "values": {"gain": gain, "p_scale": p_scale, "action_scale": action_scale,
+                       "p_reg": p_reg},
+            "checks": checks, "ok": all(c["ok"] for c in checks)}
+
+
+def op_kd_check(ids):
+    """只读检查 D 增益（Kd）：EEPROM 22 + 运行 51 都必须为 0。"""
+    rows = []
+    for sid in ids:
+        row = {"id": sid, "name": JOINT_NAMES.get(sid, str(sid))}
+        try:
+            ee = BUS.read_u8(sid, servo_kd.D_EEPROM)
+            run = BUS.read_u8(sid, servo_kd.D_RUNNING)
+            row.update({"online": True, "ee": ee, "run": run, "ok": ee == 0 and run == 0})
+        except Exception as e:
+            row.update({"online": False, "error": f"{type(e).__name__}: {e}"})
+        rows.append(row)
+    bad = [r["id"] for r in rows if r.get("online") and not r.get("ok")]
+    offline = [r["id"] for r in rows if not r.get("online")]
+    log(f"Kd 检查：{len(rows)} 颗，非 0 {len(bad)}" + (f" {bad}" if bad else "")
+        + (f"；不在线 {offline}" if offline else ""), "校准",
+        "warn" if bad or offline else "info")
+    return {"type": "kd_check", "rows": rows, "bad": bad, "offline": offline}
+
+
+def op_kd_apply(ids):
+    """把 D 增益写成 0：EEPROM 22 + 运行 51。写前解锁、写完加锁，回读校验。"""
+    rows, changed = [], 0
+    for sid in ids:
+        row = {"id": sid, "name": JOINT_NAMES.get(sid, str(sid))}
+        try:
+            ee0 = BUS.read_u8(sid, servo_kd.D_EEPROM)
+            run0 = BUS.read_u8(sid, servo_kd.D_RUNNING)
+            row.update({"online": True, "before": [ee0, run0]})
+            if ee0 == 0 and run0 == 0:
+                row.update({"ok": True, "changed": False, "ee": 0, "run": 0})
+            else:
+                BUS.unlock(sid)
+                try:
+                    BUS.write_u8(sid, servo_kd.D_EEPROM, 0)
+                    BUS.write_u8(sid, servo_kd.D_RUNNING, 0)
+                finally:
+                    BUS.lock(sid)
+                time.sleep(0.05)
+                ee1 = BUS.read_u8(sid, servo_kd.D_EEPROM)
+                run1 = BUS.read_u8(sid, servo_kd.D_RUNNING)
+                ok = ee1 == 0 and run1 == 0
+                changed += 1 if ok else 0
+                row.update({"ok": ok, "changed": ok, "ee": ee1, "run": run1})
+        except Exception as e:
+            row.update({"online": False, "ok": False, "error": f"{type(e).__name__}: {e}"})
+        rows.append(row)
+    bad = [r["id"] for r in rows if not r.get("ok")]
+    log(f"Kd 写 0：改动 {changed} 颗" + (f"；失败 {bad}" if bad else ""), "校准",
+        "warn" if bad else "info")
+    return {"type": "kd_apply", "rows": rows, "changed": changed, "bad": bad}
+
+
+def op_health(ids):
+    """复用 servo_report.examine 做只读体检；不写文件，结果直接给网页。"""
+    rows = []
+    for sid in ids:
+        r = servo_report.examine(BUS, sid)
+        r.pop("raw", None)
+        rows.append(r)
+    red = [r["id"] for r in rows if r.get("red")]
+    yellow = [r["id"] for r in rows if r.get("yellow")]
+    offline = [r["id"] for r in rows if not r.get("online")]
+    log(f"体检：{len(rows)} 颗，在线 {len(rows) - len(offline)}，红 {len(red)}，黄 {len(yellow)}",
+        "校准", "warn" if red or offline else "info")
+    return {"type": "health", "rows": rows, "red": red, "yellow": yellow, "offline": offline}
+
+
 def handle(cmd):
     """WebSocket 指令，同步执行（在线程里跑）。返回要回给前端的 dict 或 None。"""
     op = cmd.get("op")
@@ -1286,6 +1414,14 @@ def handle(cmd):
     elif op == "delete_pose":
         delete_pose(str(cmd.get("file") or ""))
         return {"type": "poses", "poses": list_poses()}
+    elif op == "kd_check":
+        return op_kd_check([int(i) for i in cmd["ids"]] if cmd.get("ids") else (PRESENT or IDS))
+    elif op == "kd_apply":
+        return op_kd_apply([int(i) for i in cmd["ids"]] if cmd.get("ids") else (PRESENT or IDS))
+    elif op == "health":
+        return op_health([int(i) for i in cmd["ids"]] if cmd.get("ids") else (PRESENT or IDS))
+    elif op == "robotd_config":
+        return read_robotd_config()
     else:
         log(f"未知指令 {cmd}", "系统", "warn")
     return None
@@ -1372,7 +1508,8 @@ OP_CAT = {"goal": "运动", "goals": "运动", "goals_stream": "运动", "stream
           "release": "运动", "goals_verify": "运动", "torque": "运动", "scan": "总线", "scan_all": "总线", "timing": "总线",
           "dump": "寄存器", "write_reg": "寄存器", "reboot": "寄存器", "set_id": "寄存器", "calibrate": "校准",
           "calib_mid_all": "校准", "calib_undo": "校准", "calib_plan": "校准", "sim_imu": "IMU", "set_dir": "方向", "save_pose": "姿态", "poses": "姿态",
-          "delete_pose": "姿态", "log": "系统", "page_log": "页面"}
+          "delete_pose": "姿态", "log": "系统", "page_log": "页面",
+          "kd_check": "校准", "kd_apply": "校准", "health": "校准", "robotd_config": "系统"}
 QUIET = {"goal", "goals", "goals_stream", "stream_end", "poses", "log", "release", "page_log"}
 
 

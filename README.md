@@ -61,6 +61,8 @@ python servo_kd.py --port COM5        # 干跑：检查 Kd 是否为 0（D 增�
 python servo_kd.py --port COM5 --apply  # 写 EEPROM 22 + 运行 51
 python selftest.py                    # 协议级模拟器自检，不接硬件
 
+# 网页里同样有：页头 Kd 徽标、D 增益面板（一键写 0）、舵机体检、板端配置
+
 # HD-1910 寄存器 / 参数 CLI
 cd servo/hd1910-tester
 cargo run -- scan

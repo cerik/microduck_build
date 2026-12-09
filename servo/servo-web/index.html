@@ -55,6 +55,8 @@
   td.n { text-align:right; }
   .area-EEPROM { color:var(--warn); } .area-SRAM { color:var(--acc); } .area-反馈 { color:var(--muted); }
   .bad { color:var(--bad); } .muted { color:var(--muted); }
+  .kd-ok { color:var(--acc); } .kd-bad { color:var(--bad); } .kd-warn { color:var(--warn); }
+  #kdWrap, #healthWrap, #robotdWrap { max-height:360px; overflow:auto; }
   #dumpWrap { max-height:420px; overflow:auto; }
   #imuViewStatus { max-width:100%; background:rgba(22,29,26,.9); padding:5px 8px; border-radius:6px; font-size:12px; color:var(--warn); pointer-events:none; }
   #imuPanel .muted { font-size:12px; }
@@ -69,6 +71,7 @@
   <span><span class="dot" id="dot"></span><span id="conn">连接中</span></span>
   <span style="display:flex;gap:14px;font-size:13px"><span>在线 <b id="stOnline">–</b></span><span>刷新 <b id="stHz">–</b></span><span>电压 <b id="stVolt">–</b></span></span>
   <span class="muted" id="busInfo" style="font-size:12px"></span>
+  <span id="kdHead" class="badge" style="cursor:pointer;color:var(--muted)" onclick="document.getElementById('kdSec').scrollIntoView({behavior:'smooth'});checkKd()" title="D 增益（Kd）必须为 0；点击检查">Kd –</span>
   <span id="portBox" style="display:none">
     <select id="portSel" title="系统里现在能看到的串口；拔插 USB 后口号会变"></select>
     <button onclick="reconnect()" title="打开选中的串口并重新扫描舵机，不用重启服务">连接</button>
@@ -188,6 +191,44 @@
       </div>
     </section>
 
+    <section id="kdSec">
+      <h2>D 增益（Kd）· 必须为 0 <span id="kdBand" class="badge">未检查</span></h2>
+      <div class="muted" style="font-size:12px;line-height:1.7">
+        出厂 HD-1910 的 D 增益是 40（EEPROM <b>22</b>，上电复制到运行 <b>51</b>），训练模型没有 D 项；不关会「站着稳、一走就散」。
+        <b>P（21/50）不是 0，保持 20</b>；真正必须为 0 的是 D。写 EEPROM 前会先解锁、写完加锁，不会移动舵机。
+      </div>
+      <div class="row">
+        <button onclick="checkKd()">重新检查（只读）</button>
+        <button class="danger" onclick="applyKd()">全部写 0（EEPROM 22 + 运行 51）</button>
+        <span class="muted" style="font-size:12px">写完用 0x08 重启或断电，再检查一次应全部为 0</span>
+      </div>
+      <div id="kdSummary" class="muted"></div>
+      <div id="kdWrap"></div>
+    </section>
+
+    <section id="healthSec">
+      <h2>舵机体检 <span id="healthBadge" class="badge">未检查</span></h2>
+      <div class="muted" style="font-size:12px;line-height:1.7">
+        只读：保护开关、状态位、温度、电压、电流、偏移、限位、Kd。判据与 <code>servo_report.py</code> 相同；红色必须处理，黄色是提醒。
+      </div>
+      <div class="row">
+        <button onclick="runHealth()">开始体检</button>
+        <span id="healthSummary" class="muted"></span>
+      </div>
+      <div id="healthWrap"></div>
+    </section>
+
+    <section id="boardSec">
+      <h2>板端配置 <span id="robotdBadge" class="badge">未读取</span></h2>
+      <div class="muted" style="font-size:12px;line-height:1.7">
+        在板子上运行时读取 <code>/etc/robot/robotd.toml</code>。目标：<b>gain=12</b>、<b>action_scale=1.0</b>、<b>p_scale=0.5</b>（P_reg=6，约 kp_fw 5）。
+        关节速度单位/符号、IMU 陀螺比例/轴符号需要 robotd 运行并手动晃动，网页占用总线时做不了；在板端另开终端跑：
+        <code>sudo python3 identification/tools/board_check.py --live-only</code>
+      </div>
+      <div class="row"><button onclick="loadRobotd()">读取配置</button></div>
+      <div id="robotdWrap"></div>
+    </section>
+
     <section>
       <h2>单颗操作</h2>
       <div class="row">舵机 <select id="opId"></select>
@@ -232,7 +273,7 @@
 
 <script>
 // 跟 server.py 的 VERSION 一起改。连上后比对，不一致说明浏览器拿的是旧页面
-const PAGE_VERSION = "0.15.7";
+const PAGE_VERSION = "0.15.8";
 const $ = id => document.getElementById(id);
 const v = id => Number($(id).value);
 let ws, names = {}, present = [], ids = [], lastDump = null, sendTimer = {}, lastSent = {};
@@ -257,7 +298,7 @@ function connect() {
       $('ver').style.color = same ? '' : 'var(--bad)';
       $('ver').title = same ? '页面和服务版本一致' : '浏览器里是旧页面或服务没重启：先重启 server.py，再 Ctrl+F5';
       if (!same) hint(`页面 v${PAGE_VERSION} 跟服务 v${sv} 不一致：重启 server.py 后按 Ctrl+F5`);
-      dirs = {}; for (const [k, v] of Object.entries(m.dirs || {})) dirs[k] = v; names = m.names; ids = m.ids; present = m.present;  REGS = (m.regs || []).filter(r => r[3] === 'EEPROM' || r[3] === 'SRAM'); showPorts(m); fillLogCats(m.cats || []); build(); fillRegSelect(); (m.logs || []).forEach(pushLog); send({ op: 'poses' }); }
+      dirs = {}; for (const [k, v] of Object.entries(m.dirs || {})) dirs[k] = v; names = m.names; ids = m.ids; present = m.present;  REGS = (m.regs || []).filter(r => r[3] === 'EEPROM' || r[3] === 'SRAM'); showPorts(m); fillLogCats(m.cats || []); build(); fillRegSelect(); (m.logs || []).forEach(pushLog); send({ op: 'poses' }); checkKd(); loadRobotd(); }
     else if (m.type === 'imu') { if (imuFeed.enabled) { imuFeed.packet=m; announceImu(); } }
     else if (m.type === 'imu_config') { imuFeed.enabled = m.enabled === true; imuFeed.packet = null; announceImu(); showSimImu(m.sim_imu); }
     else if (m.type === 'ports') showPorts(m);
@@ -276,6 +317,9 @@ function connect() {
     else if (m.type === 'scan') { present = m.present; build(); }
     else if (m.type === 'dump') showDump(m);
     else if (m.type === 'timing') { $('timing').textContent = `n=${m.n} ids=${m.ids} min ${m.min_ms} ms · avg ${m.avg_ms} ms · p99 ${m.p99_ms} ms · max ${m.max_ms} ms · 失败 ${m.fails}`; }
+    else if (m.type === 'kd_check' || m.type === 'kd_apply') renderKd(m);
+    else if (m.type === 'health') renderHealth(m);
+    else if (m.type === 'robotd_config') renderRobotd(m);
     else if (m.type === 'logs') m.items.forEach(pushLog);
     else if (m.type === 'error') hint('出错：' + m.msg + '（详情看日志）');
   };
@@ -313,6 +357,93 @@ function reconnect() {
   hint(`正在打开 ${port}…`);
   send({ op: 'reconnect', port });
 }
+// ---- 体检 / Kd / 板端配置 ----
+function setBadge(id, text, color) { const b = $(id); if (!b) return; b.textContent = text; b.style.color = color || ''; }
+function servoName(id) { return names[id] || CN[id] || String(id); }
+function byOrder(rows) { return rows.slice().sort((a, b) => { const ia = ORDER.indexOf(a.id), ib = ORDER.indexOf(b.id); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); }); }
+
+function checkKd() {
+  setBadge('kdHead', 'Kd 检查中…', 'var(--warn)');
+  setBadge('kdBand', '检查中…', 'var(--warn)');
+  send({ op: 'kd_check' });
+}
+function applyKd() {
+  const n = (present && present.length) ? present.length : 15;
+  if (!confirm(`把 ${n} 颗的 D 增益写成 0？\n写 EEPROM 22 + 运行 51，不会移动舵机。\n写完请重启舵机或断电，再检查一次。`)) return;
+  setBadge('kdBand', '写入中…', 'var(--warn)');
+  send({ op: 'kd_apply' });
+}
+function renderKd(m) {
+  const rows = byOrder(m.rows || []);
+  const bad = rows.filter(r => r.online && !r.ok);
+  const offline = rows.filter(r => !r.online);
+  const ok = rows.length - bad.length - offline.length;
+  const text = (bad.length || offline.length)
+    ? `Kd 需处理：${bad.length} 颗非 0` + (offline.length ? `，${offline.length} 颗离线` : '')
+    : `Kd OK（${ok} 颗）`;
+  const color = (bad.length || offline.length) ? 'var(--bad)' : 'var(--acc)';
+  setBadge('kdHead', text, color);
+  setBadge('kdBand', text, color);
+  const applied = m.type === 'kd_apply' ? `；本次写入 <b class="kd-ok">${m.changed}</b> 颗` : '';
+  $('kdSummary').innerHTML = `共 ${rows.length} 颗，已为 0 <b class="kd-ok">${ok}</b>，非 0 <b class="kd-bad">${bad.length}</b>，离线 <b class="kd-warn">${offline.length}</b>${applied}`;
+  const lines = rows.map(r => {
+    let st, cls;
+    if (!r.online) { st = '离线'; cls = 'kd-warn'; }
+    else if (r.ok) { st = r.changed ? '已写 0' : '✓ 0 / 0'; cls = 'kd-ok'; }
+    else { st = `需写：${r.ee} / ${r.run}`; cls = 'kd-bad'; }
+    return `<tr><td class="n">${r.id}</td><td>${servoName(r.id)}</td><td class="n">${r.online ? r.ee : '–'}</td><td class="n">${r.online ? r.run : '–'}</td><td class="${cls}">${st}</td></tr>`;
+  }).join('');
+  $('kdWrap').innerHTML = `<table><tr><th>ID</th><th>关节</th><th>EEPROM 22</th><th>运行 51</th><th>状态</th></tr>${lines}</table>`;
+}
+
+function runHealth() {
+  setBadge('healthBadge', '检查中…', 'var(--warn)');
+  $('healthSummary').textContent = '正在读 15 颗的寄存器，约 1–2 秒…';
+  send({ op: 'health' });
+}
+function renderHealth(m) {
+  const rows = byOrder(m.rows || []);
+  const red = m.red || [], yellow = m.yellow || [], offline = m.offline || [];
+  const color = red.length ? 'var(--bad)' : ((yellow.length || offline.length) ? 'var(--warn)' : 'var(--acc)');
+  let text = red.length ? `红 ${red.length}` : (yellow.length ? `黄 ${yellow.length}` : '全部正常');
+  if (offline.length) text += ` · 离线 ${offline.length}`;
+  setBadge('healthBadge', text, color);
+  $('healthSummary').innerHTML = `在线 <b>${rows.length - offline.length}/${rows.length}</b>，红 <b class="kd-bad">${red.length}</b>，黄 <b class="kd-warn">${yellow.length}</b>，离线 <b class="kd-warn">${offline.length}</b>`;
+  const lines = rows.map(r => {
+    const issues = [...(r.red || []).map(x => `<div class="kd-bad">🔴 ${x}</div>`),
+                    ...(r.yellow || []).map(x => `<div class="kd-warn">🟡 ${x}</div>`),
+                    ...(r.info || []).map(x => `<div class="muted">${x}</div>`)].join('');
+    const st = !r.online ? '<span class="kd-warn">离线</span>'
+      : (r.red || []).length ? '<span class="kd-bad">红</span>'
+      : (r.yellow || []).length ? '<span class="kd-warn">黄</span>'
+      : '<span class="kd-ok">✓</span>';
+    return `<tr><td class="n">${r.id}</td><td>${servoName(r.id)}</td><td>${st}</td><td>${issues || '<span class="muted">—</span>'}</td></tr>`;
+  }).join('');
+  $('healthWrap').innerHTML = `<table><tr><th>ID</th><th>关节</th><th>状态</th><th>问题</th></tr>${lines}</table>`;
+}
+
+function loadRobotd() {
+  setBadge('robotdBadge', '读取中…', 'var(--warn)');
+  send({ op: 'robotd_config' });
+}
+function renderRobotd(m) {
+  if (!m.available) {
+    setBadge('robotdBadge', '不可用', 'var(--muted)');
+    $('robotdWrap').innerHTML = `<div class="muted">${m.path}：${m.reason}</div>`;
+    return;
+  }
+  const v = m.values || {};
+  setBadge('robotdBadge', m.ok ? '配置正确' : '配置需核对', m.ok ? 'var(--acc)' : 'var(--bad)');
+  const checks = (m.checks || []).map(c => {
+    const got = (c.got === null || c.got === undefined) ? '—' : c.got;
+    return `<tr><td>${c.name}</td><td class="n">${got}</td><td class="n">${c.want}</td><td class="${c.ok ? 'kd-ok' : 'kd-bad'}">${c.ok ? '✓' : '✗'}</td></tr>`;
+  }).join('');
+  const pReg = (v.p_reg === null || v.p_reg === undefined) ? '—' : v.p_reg;
+  $('robotdWrap').innerHTML = `<div class="muted" style="margin-bottom:4px">${m.path} · P_reg = ${pReg}</div>
+    <table><tr><th>参数</th><th>当前</th><th>目标</th><th>结果</th></tr>${checks}</table>
+    <div class="muted" style="margin-top:6px">Kd=0 在舵机 EEPROM；这里只看 robotd 的 gain / p_scale / action_scale。</div>`;
+}
+
 let hintTimer;
 function hint(text) { const h = $('hint'); h.textContent = text; h.classList.add('show'); clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.remove('show'), 5000); }
 // ---- 日志 ----
