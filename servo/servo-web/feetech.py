@@ -255,9 +255,17 @@ class FeetechBus:
         }
 
     def states(self, ids):
-        """一次 sync_read 拿全部，失败的 ID 值为 None。"""
-        raw = self.sync_read(ids, 56, 15)
-        return {sid: (self._decode_state(*v) if v else None) for sid, v in raw.items()}
+        """每 5 颗一组 sync_read，失败的 ID 值为 None。
+
+        不一次读 15 颗：HD-1910 在 15 颗背靠背应答时，#13 的末字节会压到下一帧起始边沿，
+        实测约 2% 的轮次出现校验错（坏帧永远落在 #13 前一颗）。robotd 同样按 3 段 × 5 颗读。
+        """
+        out = {}
+        ids = list(ids)
+        for i in range(0, len(ids), 5):
+            raw = self.sync_read(ids[i:i + 5], 56, 15)
+            out.update({sid: (self._decode_state(*v) if v else None) for sid, v in raw.items()})
+        return out
 
     def dump(self, sid):
         """0–86 全读，按 REGISTERS 解码。"""

@@ -47,7 +47,7 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(any("没开：过流、电压" in x for x in rows[22]["red"]))
         self.assertTrue(any("过载保护" in x for x in rows[22]["yellow"]))
         self.assertTrue(any("状态位 65 = 8：过流" in x for x in rows[23]["red"]))
-        self.assertTrue(any("偏移 -300" in x for x in rows[23]["yellow"]))
+        self.assertTrue(any("偏移 -300" in x for x in rows[23]["info"]))
         md = open(base + ".md", encoding="utf-8").read()
         self.assertIn("在线 3/4 颗；有红项的 3 颗", md)
         raw = json.load(open(base + ".json", encoding="utf-8"))

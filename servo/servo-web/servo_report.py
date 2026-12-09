@@ -46,6 +46,31 @@ def bits_text(v):
     return "、".join(on) if on else "无"
 
 
+def calibration_backup():
+    """最近一次校准备份：(每颗的 offset 已按 sign15 解码, 文件名)。读不到就 ({}, None)。"""
+    d = os.path.join(HERE, "calib")
+    if not os.path.isdir(d):
+        return {}, None
+    files = sorted(f for f in os.listdir(d) if f.startswith("eeprom-") and f.endswith(".json"))
+    if not files:
+        return {}, None
+    try:
+        with open(os.path.join(d, files[-1]), encoding="utf-8") as fh:
+            cal = json.load(fh)
+    except (OSError, ValueError):
+        return {}, None
+    out = {}
+    for key, servo in (cal.get("servos") or {}).items():
+        try:
+            out[int(key)] = feetech.sign15(int(servo["offset"]) & 0xFFFF)
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out, files[-1]
+
+
+CALIBRATED, CALIB_FILE = calibration_backup()
+
+
 def examine(bus, sid):
     """读一颗：PING → 导出 0–86 → 解码 → 判红黄。返回一行结果；哪一步读不到写在 step 里。"""
     row = {"id": sid, "name": NAMES.get(sid, ""), "online": False, "red": [], "yellow": [], "info": []}
@@ -79,7 +104,13 @@ def examine(bus, sid):
     if missing:
         row["red"].append(f"卸载条件 19 = {v[19]}（开着：{bits_text(v[19])}），没开：{'、'.join(missing)}")
     if not v[19] & 32:
-        row["yellow"].append("过载保护（32）没开：负载超过「过载扭矩」持续「保护时间」才断，堵转时多一道保险")
+        # 开不开这一位不是"越多越好"：它断的是力矩，站着或走着的机器人会直接塌下来。
+        # 而且光开位没用，阈值在 36（过载扭矩），现在是出厂值 255，单位没有文档：
+        # 若与负载同单位（0.1%），255 = 25.5%，比我们命令的 30% 转矩还低，承重就会跳；
+        # 若是 %，255% 基本永不触发。所以先把两个数都报出来，别只报"没开"。
+        row["yellow"].append(
+            f"过载保护（32）没开（阈值 36={v[36]}、保护时间 35={v[35]}）：开之前先确认 36 的单位——"
+            f"与负载同单位(0.1%)则 {v[36] / 10:.1f}% 会在承重时误断力矩，是 % 则 {v[36]}% 永不触发")
     if v[65]:
         row["red"].append(f"状态位 65 = {v[65]}：{bits_text(v[65])} 正在报警")
     lo, hi = row["volt_range"]
@@ -87,8 +118,16 @@ def examine(bus, sid):
         row["red"].append(f"电压 {row['volt']:.1f} V 不在舵机自己设的 {lo:.1f}–{hi:.1f} V 里")
     if v[63] >= 60:
         row["yellow"].append(f"温度 {v[63]} °C，偏高（上限 {v[13]} °C 断扭矩）")
-    if abs(row["offset"]) > 200:
-        row["yellow"].append(f"偏移 {row['offset']} 步（{row['offset'] * 360 / 4096:+.1f}°），很大：装舵盘时差了好几个齿，或者转了半圈")
+    # offset 是校准写进去的校正量，不是故障指标：校准之后它本来就大（几度到接近半圈）。
+    # 以前 abs(offset) > 200 就报警，等于"校准做对了就报警"，15 颗全亮黄字，把真正的红项淹掉。
+    # 现在只跟最近一次校准备份比：对不上才是真问题（校准被覆盖、或之后又校过一次）。
+    was = CALIBRATED.get(sid)
+    if was is not None and abs(row["offset"] - was) > 50:
+        row["yellow"].append(
+            f"偏移 {row['offset']} 与最近一次校准备份 {was} 差 {row['offset'] - was} 步："
+            f"校准被改过，或这之后又校过一次（备份 {CALIB_FILE}）")
+    elif abs(row["offset"]) > 200:
+        row["info"].append(f"偏移 {row['offset']} 步（{row['offset'] * 360 / 4096:+.1f}°）= 校准写入的校正量")
     if v[22] != 0 or v[51] != 0:
         row["red"].append(
             f"D 增益（Kd）非 0：reg22={v[22]}、reg51={v[51]}；训练模型假设 Kd=0，"
