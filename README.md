@@ -13,9 +13,21 @@ Microduck（飞特 HD-1910 版）的**装机、检测、标定、部署工具集
 | `servo/hd1910-tester/` | Rust CLI：HD-1910 全寄存器扫描 / dump / 实时监控 / 参数读写；含 TUTORIAL 与规格书 |
 | `servo/fold_contact/` | 官方折叠姿态的机械接触角，给零位/折叠校准做基准 |
 | `servo/feetech-fd/` | 飞特官方 FD 调试软件 + CH340 驱动（Windows） |
+| `servo/tools/` | 台架命令行：`servo-bench`、URT-2 单颗 ping、头部限位、总线 soak |
 | `radxa/` | Radxa Zero 3W 做卡、WiFi 预置、镜像核验、联网/摄像头/HAT 排查记录 |
+| `radxa/tools/` | 板端 netplan 换网/双地址、USB-C 串口控制台 |
 | `identification/` | 系统辨识与闭环验收：`board_check` / `step_resp` / `analyze_walk` / `rollout` 等 |
+| `policy/tools/` | 策略上板 watchdog、状态抓取、观测/跟踪误差离线分析 |
+| `docs/bringup/` | 从散件到站起来的上机顺序（接线 → 舵机 → IMU → 板端验收） |
+| `docs/reference/` | 本机实际配置快照 |
+| `docs/policy/` | 策略上板测试记录、训练参数与物理特性对照 |
+| `docs/measurements/` | 重心测量方法与结果图 |
+| `docs/build/` | 编译机环境与交叉编译/部署记录 |
 | `docs/飞特资料/` | 飞特 SCS 协议、STS/SMS 内存表、十六进制指令生成表 |
+| `imu/tools/` | LSM6DSV16X FIFO 探针 |
+| `tools/doc-export/` | Markdown → DOCX / PDF 导出 |
+
+完整文档索引见 [`docs/README.md`](docs/README.md)。
 
 ## 工具边界（避免重复选错）
 
@@ -23,6 +35,8 @@ Microduck（飞特 HD-1910 版）的**装机、检测、标定、部署工具集
 |---|---|---|
 | 图形化调试、0x0B 校准、3D | `servo/servo-web` | 浏览器 + pyserial |
 | 无头扫描 / 寄存器 / PID | `servo/hd1910-tester` | Rust CLI，适合板端或无浏览器环境 |
+| 台架批量扫描 / soak | `servo/tools/servo-bench.py` | 命令行；写操作要 `--yes` |
+| 头部 4 颗硬限位 | `servo/tools/head-limits.py` | 写 EEPROM，用 REBOOT 验证 |
 | Windows 只读体检 | `servo/servo-web/servo_report.py` | 含 Kd 非 0 报警 |
 | 板端 60 秒总检 | `identification/tools/board_check.py` | 舵机 + robotd + IMU |
 | IMU 小板一致性 | `imu/imu200` | 独立 CLI + 模拟器 |
