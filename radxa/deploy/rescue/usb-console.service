@@ -1,0 +1,22 @@
+[Unit]
+# A login console over the USB-C port: the safety net for a headless robot whose UART2 belongs to
+# the servo bus. Plug a data cable into a laptop and a COM port appears.
+#
+# Deliberately unconditional (no marker file to create first): the whole point is to work when
+# nobody can get in to create one. What it costs is one idle agetty.
+Description=USB rescue console on ttyGS0
+After=systemd-user-sessions.service
+# Nothing to do on an image with no device-mode USB port.
+ConditionPathExists=/sys/class/udc
+
+[Service]
+Type=simple
+# Builds the CDC-ACM function and binds the UDC. Idempotent, so re-running after a restart is
+# free. The leading `-` because a missing cable is not a failure.
+ExecStartPre=-/usr/local/sbin/usb-gadget-acm
+ExecStart=-/sbin/agetty -L 115200 ttyGS0 vt100
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

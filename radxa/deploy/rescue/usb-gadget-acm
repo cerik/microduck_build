@@ -1,0 +1,94 @@
+#!/bin/sh
+# Bind a USB CDC-ACM serial function to the board's device-mode USB port.
+#
+# Why this exists: the motor bus owns UART2, so the 3-pin debug header is not a console any more.
+# Without HDMI, and on a network whose address nobody knows, that leaves no way in. But the
+# USB-C port is a USB *device* port (UDC `fcc00000.usb` on the RK3566), so it can present itself
+# to a PC as a serial port: plug a data cable into a laptop and a login prompt appears on the
+# board, with no network, no HDMI and no jumper wires.
+#
+# Idempotent: run it as often as you like. `ExecStartPre=` in the unit calls it on every start,
+# including after a crash-restart.
+#
+# Nothing here is Radxa-specific except the UDC name, which is read from /sys/class/udc rather
+# than hardcoded.
+set -eu
+
+GADGET_ROOT=/sys/kernel/config/usb_gadget
+NAME=microduck
+G="${GADGET_ROOT}/${NAME}"
+
+say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
+die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+[ -d "$GADGET_ROOT" ] || die "configfs is not mounted at ${GADGET_ROOT}; \
+the kernel has no USB gadget support (or CONFIG_USB_CONFIGFS is off)"
+
+udc="$(ls /sys/class/udc 2>/dev/null | head -1 || true)"
+[ -n "$udc" ] || die "no USB device controller (/sys/class/udc is empty): this port cannot be a \
+gadget. Either the kernel lacks the driver or the port is in host mode."
+
+mkdir -p "$G"
+cd "$G"
+
+# Unbind first, and unconditionally. configfs refuses to change descriptors — or to add a second
+# function — while the gadget is bound to a UDC, so leaving it bound would make every later edit a
+# silent no-op: the file would change on disk and the bus would keep announcing the old descriptor.
+#
+# A **newline**, not an empty string: configfs never calls the attribute's store for a zero-length
+# write, so `printf '' > UDC` returns success and leaves the gadget bound. Then the re-bind below
+# fails with EIO and nothing is re-enumerated — which is a confusing way to discover that the
+# "unbind" never happened.
+if [ -n "$(cat UDC 2>/dev/null || true)" ]; then
+    printf '\n' > UDC
+    # The host needs a moment to notice the disconnect; without this the re-bind races the
+    # disconnect and the device is not re-enumerated.
+    sleep 1
+fi
+
+# Every descriptor below is written unconditionally, and that is deliberate. `test -s` cannot be
+# used to ask configfs "is this already set?": configfs attributes report a 4096-byte stat size
+# whether or not a value was ever written, so `-s` is always true and every `[ -s f ] || write`
+# is skipped — leaving idVendor/idProduct at 0x0000. A host then enumerates a device it cannot
+# describe, which on Windows shows up as `USB\VID_0000&PID_0000`, "This device cannot start
+# (Code 10)". Writing over an unbound gadget costs nothing.
+#
+# Device-level class 0x02/0x00/0x00 is the classic "this whole device is a serial port" signature
+# the legacy `g_serial` module produced, and what Windows' usbser.inf matches on (`USB\Class_02`).
+# Without it Windows matches the ACM *interface* instead — which works on Windows 10+, but the
+# device-level form removes a variable.
+printf '%s' 0x02 > bDeviceClass
+printf '%s' 0x00 > bDeviceSubClass
+printf '%s' 0x00 > bDeviceProtocol
+
+# Linux Foundation's multifunction composite IDs: Windows binds usbser.sys without an INF file.
+printf '%s' 0x1d6b > idVendor
+printf '%s' 0x0104 > idProduct
+
+mkdir -p strings/0x409
+# The board serial is what Windows shows in the port's properties, i.e. how two robots are told
+# apart when both are plugged into the same PC.
+serial="$(tr -d '\0' < /proc/device-tree/serial-number 2>/dev/null || true)"
+printf '%s' "${serial:-0000000000}" > strings/0x409/serialnumber
+printf '%s' microduck > strings/0x409/manufacturer
+printf '%s' "microduck rescue console" > strings/0x409/product
+
+mkdir -p configs/c.1/strings/0x409
+printf '%s' rescue > configs/c.1/strings/0x409/configuration
+printf '%s' 250 > configs/c.1/MaxPower
+
+mkdir -p functions/acm.GS0
+[ -L configs/c.1/acm.GS0 ] || ln -s functions/acm.GS0 configs/c.1/
+
+# A stale binding from a previous boot leaves this empty, so writing over it is normal.
+printf '%s' "$udc" > UDC
+say "bound ${NAME} to ${udc}"
+
+# The character device appears only once a function is bound; this is what the getty opens.
+i=0
+while [ ! -e /dev/ttyGS0 ] && [ "$i" -lt 20 ]; do
+    sleep 0.2
+    i=$((i + 1))
+done
+[ -e /dev/ttyGS0 ] || die "/dev/ttyGS0 did not appear; check 'dmesg | tail' for the gadget error"
+say "console device /dev/ttyGS0 ready"

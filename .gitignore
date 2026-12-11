@@ -31,3 +31,9 @@ radxa/u-boot-rk2410*.deb
 # Editors
 .vscode/
 .idea/
+# radxa/deploy 的派生物：包、策略、ONNX Runtime、版本记录
+radxa/deploy/bundle/
+radxa/deploy/policies/
+radxa/deploy/ort/
+radxa/deploy/VERSION
+radxa/deploy/dist/

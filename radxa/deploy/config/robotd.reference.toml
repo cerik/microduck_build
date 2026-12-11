@@ -1,0 +1,74 @@
+# Radxa Zero 3W + official RPI Robot HAT + Feetech HD-1910 + a bus IMU board.
+#
+# A *minimal* robotd.toml, not a copy of `deploy/robotd.toml`: every key omitted here takes its
+# built-in default, which is why this file is short and stays readable. The full annotated
+# default is installed beside it as `robotd.toml.full` for reference — do not edit that copy,
+# it is not the one robotd reads.
+#
+# What differs from a stock board, and why each line has to be here:
+#
+#   protocol          the HAT carries Feetech SCS/STS v1 on the servo pins, not Dynamixel 2.0.
+#                     Without this robotd opens the Dynamixel backend and every servo looks
+#                     absent.
+#   baud_rate         1 Mbps: this is the Feetech factory rate, the rate every HD-1910 ships
+#                     at, and the rate the IMU module's firmware is fixed at — so nothing on
+#                     the chain needs re-provisioning to talk to this board.
+#   p_scale           Feetech's P register is 0-254 and is not the XL330's kP. 0.5 against
+#                     `gain = 12` below gives an effective P of 6, inside the 2.5-10 band the
+#                     HD-1910 policies were trained to expect.
+#   gain              200 (the XL330 default) would put P at 100 — twenty times the trained
+#                     stiffness. The servos buzz and fight their limits.
+#   action_scale      1.0, because the HD-1910 policies are trained at scale 1.0 with no action
+#                     low-pass. The per-mode defaults (0.9 walking, plus 0.5/0.7 low-pass) are
+#                     the XL330 prototype's and would shrink every step by 10% and lag the head.
+#   servo D gain      NOT a key in this file, and the one setting that has to be right before
+#                     any of the above can work: the factory HD-1910 boots with Kd = 40
+#                     (EEPROM reg 22 -> running reg 51), while the actuator model the policies
+#                     were trained against has no D term at all. On a 4096-count encoder sampled
+#                     at 50 Hz that D turns quantisation noise into torque chatter: standing
+#                     current 6.6 A instead of 2.6 A across the fifteen servos, and a gait that
+#                     reads as "stands fine, falls the moment it walks". Clear it with
+#                     `doc-cerik/tools/servo_kd.py --apply` (or `--port /dev/ttyS2` on the
+#                     board) before deploying. Details in doc-cerik/02-舵机-配置与校准.md §3.6.
+#   gyro_lsb_per_dps  16.4 for DK_IMU2TTL, whose firmware rescales the LSM6DSV16X's own
+#                     ±500 dps counts (57.1429) to a legacy convention — verified in its SDK
+#                     binary as `raw x 287 / 1000`. Leaving the default here reads angular
+#                     velocity at 28.7% of the truth and nothing reports an error.
+#   mount             the zero3 mounting: the board sits so the trunk is a +90 degree rotation
+#                     about Y from the chip's axes. Wrong by 90 degrees and the robot believes
+#                     it is falling over while standing still, which no electrical check catches.
+#                     Verify with `robotctl monitor`: upright [0,0,-1], nose down [+1,0,0],
+#                     on its side [0,±1,0].
+#
+# Nothing here is HD-1910-specific in the `duck-control` sense — the daemon knows one set of
+# joint conventions — so if the actuators are replaced with XL330s, the two `[bus]` lines are
+# what change.
+
+[board]
+version = "zero3"
+
+[bus]
+port = "/dev/ttyS2"
+protocol = "feetech-sts"
+
+[bus.feetech]
+baud_rate = 1000000
+# `directions` is already -1 on all fifteen joints by default, and `p_scale` is spelled out
+# because a rebuilt leg or a different horn spline flips one entry, and this is the file
+# someone will be reading when it happens.
+# Before any of this matters: clear the servo's own D gain (reg 22 / 51) with
+# `doc-cerik/tools/servo_kd.py --apply`. P 6 with Kd still at 40 walks nowhere.
+p_scale = 0.5
+
+[bus.imu]
+source = "bus"
+device_id = 200
+gyro_lsb_per_dps = 16.4
+mount = [0.7071067811865476, 0.0, 0.7071067811865476, 0.0]
+
+[policy]
+# Trained against P = 5 with DR on (0.5, 2.0), i.e. 2.5-10 on the wire.
+gain = 12
+action_scale = 1.0
+head_lowpass = 1.0
+legs_lowpass = 1.0
