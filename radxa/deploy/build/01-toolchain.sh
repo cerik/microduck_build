@@ -31,7 +31,10 @@ REPO="${DUCK_REPO:-$HOME/dev/microduck}"
     printf '\033[31merror:\033[0m %s is not a microduck checkout.\n  Set DUCK_REPO to one, e.g. DUCK_REPO=$HOME/dev/microduck\n' "$REPO" >&2
     exit 1
 }
-cd "$REPO"
+# Not `cd`. This script's job is to check the toolchain, so it must not leave the caller's shell
+# in another directory and must not depend on where it was started from. The repository-relative
+# work below runs in `( cd "$REPO" && ... )` subshells instead.
+printf '  repo     : %s\n' "$REPO"
 
 # A non-interactive shell (ssh, cron, `sh script.sh`) does not read ~/.profile, so rustup's and
 # pip's install directories are simply absent from PATH. Putting them back here is what makes the
@@ -121,12 +124,12 @@ if ! command -v zig >/dev/null 2>&1; then
 fi
 
 # ── the target sysroot: libudev (padd) and GStreamer (mediad) ─────────────────────────
-if ! sh scripts/cross-sysroot.sh --check >/dev/null 2>&1; then
+if ! ( cd "$REPO" && sh scripts/cross-sysroot.sh --check ) >/dev/null 2>&1; then
     if [ "$CHECK_ONLY" = yes ]; then
-        need "the aarch64 sysroot (sh scripts/cross-sysroot.sh — downloads Debian trixie/arm64)"
+        need "the aarch64 sysroot (cd $REPO && sh scripts/cross-sysroot.sh — downloads Debian trixie/arm64)"
     else
         say "building the aarch64 sysroot (the board's own Debian packages)"
-        sh scripts/cross-sysroot.sh || die "cross-sysroot.sh failed"
+        ( cd "$REPO" && sh scripts/cross-sysroot.sh ) || die "cross-sysroot.sh failed"
     fi
 fi
 
