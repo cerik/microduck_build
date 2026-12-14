@@ -1,9 +1,10 @@
 # Radxa Zero 3W + official RPI Robot HAT + Feetech HD-1910 + a bus IMU board.
 #
-# A *minimal* robotd.toml, not a copy of `deploy/robotd.toml`: every key omitted here takes its
-# built-in default, which is why this file is short and stays readable. The full annotated
-# default is installed beside it as `robotd.toml.full` for reference — do not edit that copy,
-# it is not the one robotd reads.
+# The values this board runs, kept as the short list of what differs from the prototype and
+# why. Since 2026-12-14 the board's /etc/robot/robotd.toml is the whole annotated template
+# (`deploy/robotd.toml` in the microduck repository) with exactly these lines switched on — the
+# `radxa-hd1910` profile the bundle installs. There is no `robotd.toml.full` any more: the full
+# file *is* robotd.toml, and every key left commented in it takes its built-in default.
 #
 # What differs from a stock board, and why each line has to be here:
 #

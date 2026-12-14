@@ -1,7 +1,9 @@
 # 本套硬件在板子上实际生效的 robotd.toml（副本，供对照 / 灾难恢复）。
 #
 # 安装器只在 /etc/robot/robotd.toml **不存在**时写入这份内容；已存在就原样保留，
-# 因为那里面可能有操作者调过的标定值。注释更全的版本见同目录 robotd.reference.toml。
+# 因为那里面可能有操作者调过的标定值。2026-12-14 起 /etc/robot/robotd.toml 本身就是整份带注释的
+# 模板（本机要打开的项已就地打开：deploy/profiles/radxa-hd1910.toml），不再有 robotd.toml.full；
+# 这份清单只作对照与灾难恢复。
 #
 # 恢复出厂配置：
 #   sudo cp $HOME/duck-bundle/config/robotd.toml /etc/robot/robotd.toml
