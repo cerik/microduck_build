@@ -43,12 +43,12 @@
    ```bash
    BOARD=user@192.168.3.182 ./deploy.sh --app
    ```
-   它自动 scp → 板端解包到 `~/duck-bundle` → `sudo ./install.sh --app`。手工等价：
+   它自动 scp → 板端解包到 `~/duck-bundle` → `sudo ./install.sh --app`。**`install.sh` 不带参数就是完整部署**：ORT（包内必须有 `ort/libonnxruntime.so.*`）、GStreamer、NetworkManager/app-support、updaterd、mediad、btd 和修正后的 `robotd.toml` 全部由它装好；只要最小 robotd+configd 才用 `--no-app`。手工等价：
    ```bash
    scp bundle/microduck-bundle-*.tar.gz user@192.168.3.182:/tmp/
-   ssh -t user@192.168.3.182 'mkdir -p ~/duck-bundle && tar xzf /tmp/microduck-bundle-*.tar.gz -C ~/duck-bundle && cd ~/duck-bundle && sha256sum -c MANIFEST.sha256 --quiet && sudo ./install.sh --dry-run && sudo ./install.sh 2>&1 | tee /tmp/install.log'
+   ssh -t user@192.168.3.182 'mkdir -p ~/duck-bundle && tar xzf /tmp/microduck-bundle-*.tar.gz -C ~/duck-bundle && cd ~/duck-bundle && sha256sum -c MANIFEST.sha256 --quiet && sudo ./install.sh 2>&1 | tee /tmp/install.log'
    ```
-   **不要** `sudo ./install.sh | head`（SIGPIPE 会让安装中途退出）。
+   **不要** `sudo ./install.sh | head`（SIGPIPE 会让安装中途退出）。装完 `sudo reboot`，WiFi 迁到 NetworkManager 由 `robot-app-support` 在重启时收尾。
 
 7. **重启**：`sudo reboot`（UART2 overlay 和 WiFi 迁移都要重启生效）。重启后 `/dev/ttyS2` 才出现。
 
