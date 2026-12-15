@@ -1,0 +1,5 @@
+[policy]
+stand = "/opt/robot/policies/releases/bundle-0.24.1-bundle.1797299140.gc20ac76/alpha_stand.onnx"
+# This robot's own settings, layered over /etc/robot/robotd.toml key by key.
+# Change them with `robotctl configure`. This file survives OS updates; that one does not.
+# Nothing here yet: every value comes from the profile installed in /etc/robot/robotd.toml.

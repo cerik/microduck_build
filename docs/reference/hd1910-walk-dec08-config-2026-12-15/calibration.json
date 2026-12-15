@@ -1,0 +1,133 @@
+{
+  "captured_at": "2026-12-15T13:49:00+08:00",
+  "board": "192.168.3.182 (duck-4feb)",
+  "note": "EEPROM reg 31 offsets and saved poses restored by replaying the four 2026-12-15 calibration deltas through the 11:34:21 calibration; robotd reported 15/15 readback OK. These are the restored last-calibration values of this robot, not a factory or cross-robot calibration.",
+  "eeprom_reg31": [
+    {
+      "id": 10,
+      "joint": "R_hip_yaw",
+      "signed_offset": 241,
+      "raw_u16": 241
+    },
+    {
+      "id": 11,
+      "joint": "R_hip_roll",
+      "signed_offset": -1712,
+      "raw_u16": 34480
+    },
+    {
+      "id": 12,
+      "joint": "R_hip_pitch",
+      "signed_offset": -440,
+      "raw_u16": 33208
+    },
+    {
+      "id": 13,
+      "joint": "R_knee",
+      "signed_offset": -224,
+      "raw_u16": 32992
+    },
+    {
+      "id": 14,
+      "joint": "R_ankle",
+      "signed_offset": 1659,
+      "raw_u16": 1659
+    },
+    {
+      "id": 20,
+      "joint": "L_hip_yaw",
+      "signed_offset": -1335,
+      "raw_u16": 34103
+    },
+    {
+      "id": 21,
+      "joint": "L_hip_roll",
+      "signed_offset": -856,
+      "raw_u16": 33624
+    },
+    {
+      "id": 22,
+      "joint": "L_hip_pitch",
+      "signed_offset": -1108,
+      "raw_u16": 33876
+    },
+    {
+      "id": 23,
+      "joint": "L_knee",
+      "signed_offset": -1915,
+      "raw_u16": 34683
+    },
+    {
+      "id": 24,
+      "joint": "L_ankle",
+      "signed_offset": -1932,
+      "raw_u16": 34700
+    },
+    {
+      "id": 30,
+      "joint": "neck_pitch",
+      "signed_offset": -621,
+      "raw_u16": 33389
+    },
+    {
+      "id": 31,
+      "joint": "head_pitch",
+      "signed_offset": 1845,
+      "raw_u16": 1845
+    },
+    {
+      "id": 32,
+      "joint": "head_yaw",
+      "signed_offset": 869,
+      "raw_u16": 869
+    },
+    {
+      "id": 33,
+      "joint": "head_roll",
+      "signed_offset": -1701,
+      "raw_u16": 34469
+    },
+    {
+      "id": 34,
+      "joint": "mouth",
+      "signed_offset": 558,
+      "raw_u16": 558
+    }
+  ],
+  "poses": {
+    "站-2026-09-20.json": {
+      "20": 2103,
+      "21": 1925,
+      "22": 2046,
+      "23": 1842,
+      "24": 1867,
+      "30": 1536,
+      "31": 1911,
+      "32": 2092,
+      "33": 2052,
+      "34": 2049,
+      "10": 1833,
+      "11": 2028,
+      "12": 1768,
+      "13": 2088,
+      "14": 2223
+    },
+    "缩-2026-09-20.json": {
+      "20": 2059,
+      "21": 1980,
+      "22": 797,
+      "23": 1040,
+      "24": 2222,
+      "30": 1440,
+      "31": 2385,
+      "32": 2140,
+      "33": 2045,
+      "34": 2067,
+      "10": 1840,
+      "11": 1962,
+      "12": 3120,
+      "13": 3030,
+      "14": 1921
+    }
+  }
+}
