@@ -7,7 +7,7 @@
 #   ./build/02-make-package.sh --no-ort        # do not bundle ONNX Runtime
 #
 # Output:
-#   ./bundle/microduck-bundle-<sha7>-aarch64.tar.gz   鈫?copy this to the board
+#   ./bundle/microduck-bundle-<sha7>-<YYYYMMDD-HHMMSS>-aarch64.tar.gz   鈫?copy this to the board
 #   ./VERSION                                         鈫?what was built, from which commit
 #
 # It also materialises `./policies/` (the ONNX files under the names `robotd` looks for) and

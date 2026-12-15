@@ -37,7 +37,7 @@
    cd ~/dev/microduck_build/radxa/deploy
    DUCK_REPO=~/dev/microduck ./build/02-make-package.sh --no-build
    ```
-   只改了策略/配置/脚本用 `--no-build`（约 2 分钟）；改了 Rust 就去掉（1 核约 40 分钟）。产物：`bundle/microduck-bundle-<sha7>-b<epoch>-aarch64.tar.gz` 和 `VERSION`。
+   只改了策略/配置/脚本用 `--no-build`（约 2 分钟）；改了 Rust 就去掉（1 核约 40 分钟）。产物：`bundle/microduck-bundle-<sha7>-<YYYYMMDD-HHMMSS>-aarch64.tar.gz` 和 `VERSION`。
 
 6. **传到板子并安装**（编译机）：
    ```bash

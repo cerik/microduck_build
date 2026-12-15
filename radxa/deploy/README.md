@@ -16,7 +16,7 @@
 # ① 编译机，一次性：装工具链（含 sysroot，需网络）
 cd ~/dev/microduck_build/radxa/deploy && ./build/01-toolchain.sh
 # ② 编译机，每次改完代码：打包（约 2 分钟；只改脚本加 --no-build）
-DUCK_REPO=~/dev/microduck ./build/02-make-package.sh   # → bundle/microduck-bundle-<sha7>-b<epoch>-aarch64.tar.gz
+DUCK_REPO=~/dev/microduck ./build/02-make-package.sh   # → bundle/microduck-bundle-<sha7>-<YYYYMMDD-HHMMSS>-aarch64.tar.gz
 # ③ 编译机：传包到板子并安装（一条命令，含 App 全部配置）
 DUCK_REPO=~/dev/microduck BOARD=user@192.168.3.182 ./deploy.sh --app
 ```
