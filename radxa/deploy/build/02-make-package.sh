@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build the deployable package for the robot. Run on the build machine.
 #
-#   ./build/02-make-package.sh                 # policies from ../../exports, ORT from ./ort
+#   ./build/02-make-package.sh                 # policies from ../../exports, ORT from ./ort, servo-web from ../../servo/servo-web
 #   ./build/02-make-package.sh --no-build      # reuse the aarch64 binaries already compiled
 #   ./build/02-make-package.sh --no-policies   # daemons only
 #   ./build/02-make-package.sh --no-ort        # do not bundle ONNX Runtime
@@ -163,12 +163,19 @@ fi
 # All of the actual assembly lives in the repository's own script: this kit orchestrates, it does
 # not re-implement. Two implementations of "what goes in a bundle" is how they drift.
 say "building the deploy package"
+# The servo-web online-calibration toolkit lives in this repository and is carried in the bundle
+# as tools/servo-web/ only; install.sh never installs or starts it.
+SERVO_WEB="${DUCK_SERVO_WEB:-$KIT/../../servo/servo-web}"
+if [ ! -f "$SERVO_WEB/server.py" ] || [ ! -f "$SERVO_WEB/index.html" ]; then
+    die "servo-web toolkit not found at $SERVO_WEB
+  expected microduck_build/servo/servo-web next to radxa/deploy; set DUCK_SERVO_WEB to override"
+fi
 # Everything the builder prints goes straight to this terminal: a 20-minute cross-compile that
 # prints nothing is indistinguishable from a hang, and the one time it was redirected to a file
 # the failure that mattered (`Permission denied` on the bundler) was invisible until the process
 # had already exited. Output is the status.
 # shellcheck disable=SC2086  # the argument strings are word lists on purpose
-./scripts/make-deploy-bundle.sh --out dist $build_args $ort_args $policies_args ||
+./scripts/make-deploy-bundle.sh --out dist --servo-web "$SERVO_WEB" $build_args $ort_args $policies_args ||
     die "make-deploy-bundle.sh failed — its output is above, not in a log file"
 
 sha7="$(git rev-parse --short=7 HEAD)"

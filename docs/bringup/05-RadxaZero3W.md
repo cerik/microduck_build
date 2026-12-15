@@ -75,7 +75,16 @@
 
 12. **网页遥控（可选，`mediad`）**：无 GStreamer 时先 `sudo ~/duck-bundle/setup-gstreamer.sh`；模板默认 `[media] source = "test"`（本机无摄像头，测试图源；接了摄像头再改回 `camera`）；`sudo systemctl enable --now mediad`；浏览器开 `http://<板IP>:8443/`。`--app` 已把 `mediad` 开到 `0.0.0.0:8443`。
 
-13. **升级 / 回滚 / 卸载**：升级＝再打新包后重跑 `deploy.sh --app`（装到新 `bundle-*` 目录并重启所有运行中单元）。回滚：`sudo ln -sfn /opt/robot/daemon/bundle-<旧版本> /opt/robot/daemon/current && sudo systemctl restart robotd configd`。卸载：`sudo ~/duck-bundle/uninstall.sh`（或 `--purge`）；不会删 `/etc/robot/robotd.toml` 与 `/opt/robot/policies`。
+13. **在线校准工具包（可选，`servo-web`）**：部署包已带 `~/duck-bundle/tools/servo-web/`，**`install.sh` 不安装也不启动它**。需要校准时在板上手动启用：
+   ```bash
+   cd ~/duck-bundle/tools/servo-web
+   python3 -m pip install --break-system-packages -r requirements.txt   # 首次使用装依赖
+   bash start-8081.sh    # 停 robotd、释放 /dev/ttyS2、8081 启动网页
+   bash stop-8081.sh     # 用完停网页并恢复 robotd
+   ```
+   浏览器开 `http://<板IP>:8081`；只在校准/台架时启用，结束后务必 `stop-8081.sh` 恢复 `robotd`。
+
+14. **升级 / 回滚 / 卸载**：升级＝再打新包后重跑 `deploy.sh --app`（装到新 `bundle-*` 目录并重启所有运行中单元）。回滚：`sudo ln -sfn /opt/robot/daemon/bundle-<旧版本> /opt/robot/daemon/current && sudo systemctl restart robotd configd`。卸载：`sudo ~/duck-bundle/uninstall.sh`（或 `--purge`）；不会删 `/etc/robot/robotd.toml` 与 `/opt/robot/policies`。
 
 ## 常见问题
 

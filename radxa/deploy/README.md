@@ -42,7 +42,7 @@ sudo ~/duck-bundle/rescue/setup-console.sh --uart5  # 或 40pin 的 32/33（UART
 | 路径 | 作用 |
 |---|---|
 | `build/01-toolchain.sh` | 装/校验 rust 1.94.1、aarch64 target、cargo-zigbuild、zig、aarch64 sysroot；`--check` 只体检 |
-| `build/02-make-package.sh` | 汇总 `~/dev/exports` 的策略、可选 `ort/`，调源码仓 `scripts/make-deploy-bundle.sh` 出包并写 `VERSION`；`--no-build` 复用已编译二进制（只改脚本/策略时用，约 2 分钟） |
+| `build/02-make-package.sh` | 汇总 `~/dev/exports` 的策略、可选 `ort/` 与 `../../servo/servo-web` 在线校准工具包，调源码仓 `scripts/make-deploy-bundle.sh` 出包并写 `VERSION`；`--no-build` 复用已编译二进制（只改脚本/策略时用，约 2 分钟） |
 | `deploy.sh` | 编译机一条命令：传包 → 板端解包 → 装；`BOARD=` 换板子，`--app` 透传 `install.sh` |
 | `rescue/` | 救砖：USB-C / UART3 串口、eMMC 从零配置（`setup-console.sh` 装控制台，`--no-uart` 仅 USB-C） |
 | `config/` | 本套硬件配置副本，对照/灾难恢复 |
@@ -50,7 +50,7 @@ sudo ~/duck-bundle/rescue/setup-console.sh --uart5  # 或 40pin 的 32/33（UART
 | `pack.sh` | 整个目录连同产物冻成 `../radxa-deploy.tar.xz`，交给没有仓库的人 |
 | `head-limits.py` | 头部 4 颗舵机硬限位（写 EEPROM） |
 
-`bundle/`、`policies/`、`ort/` 是派生物、不入库；`ort/` 放 `onnxruntime-linux-aarch64-1.28.0.tgz` 就会打进包（板子离线可跑策略）；放之前 `~/dev/exports/src_files/` 须为当前 `65/15` 策略。
+`bundle/`、`policies/`、`ort/` 是派生物、不入库；`ort/` 放 `onnxruntime-linux-aarch64-1.28.0.tgz` 就会打进包（板子离线可跑策略）；放之前 `~/dev/exports/src_files/` 须为当前 `65/15` 策略。包内 `tools/servo-web/` 是随包携带的在线校准工具包（`servo/servo-web` 全量内容），`install.sh` 不安装；需要时到 `~/duck-bundle/tools/servo-web` 按 [部署手册](docs/部署手册.md) 手动 `start-8081.sh`/`stop-8081.sh`。
 源码仓只用 GitHub 那份（`github.com/cerik/microduck`，分支 `feetech_hd1910`，当前 `0.24.1`）；二进制与策略必须成套（当前 robotd 只收 `65/15` 策略），不能只换单个二进制。`DUCK_REPO` 没设或指错时 `02-make-package.sh` 编译前即报错。
 安装器在 Armbian 上会动四处：`overlay_prefix=rk35xx`→`rk3568`、追写 `overlays=uart2-m0`（同时禁用 `fiq_debugger`）、`console=both`→`console=display`、mask `serial-getty@ttyS2` 和 `@ttyFIQ0`；副作用是串口调试控制台消失（HDMI 和 ssh 仍可用）。
 ## 验证（没有手机也能验）
