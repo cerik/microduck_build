@@ -32,7 +32,7 @@ GitHub 协调标签：`hd1910-walk-dec08-config-2026-12-15`。
 | `cerik/microduck` | `c20ac764a79e8f39626dd116bf6b201c217104f5` | 板上实际运行的 daemon/bundle 源码；含已验证 profile `f408bc24` |
 | `cerik/microduck_rl` | `34424d19a58ea2b84a25b840ade1fc861162c77f` | HD-1910 训练/导出代码分支 `feetech_hd1910` |
 | `cerik/bam` | `a57c54d6ba007abc476191fe8dc0e7b1f3d187cb` | HD-1910 舵机模型 `feetech_hd1910` |
-| `cerik/microduck_app` | `19db33b64ea1ef000df6fa6fd2175b4a7c0b3185` | 手机 App 当前提交（不参与行走控制，环境记录） |
+| `cerik/microdjck_app` | `19db33b64ea1ef000df6fa6fd2175b4a7c0b3185` | 手机 App 当前提交（仓库地址按实际 remote；不参与行走控制，环境记录） |
 | `cerik/microduck-gst-plugins` | `a9a839f274fb20698d3abc2639a28d75421c5471` | 视频插件当前提交（不参与行走控制，环境记录） |
 
 说明：
