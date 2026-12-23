@@ -1,4 +1,4 @@
-# Radxa Zero 3W + official RPI Robot HAT + Feetech HD-1910 + a bus IMU board.
+# Radxa Zero 3W + official RPI Robot HAT + HD-1910-C001 + MD-HUB-IMU-01 horizontal FT6.
 #
 # The values this board runs, kept as the short list of what differs from the prototype and
 # why. Since 2026-12-14 the board's /etc/robot/robotd.toml is the whole annotated template
@@ -31,15 +31,10 @@
 #                     reads as "stands fine, falls the moment it walks". Clear it with
 #                     `doc-cerik/tools/servo_kd.py --apply` (or `--port /dev/ttyS2` on the
 #                     board) before deploying. Details in doc-cerik/02-舵机-配置与校准.md §3.6.
-#   gyro_lsb_per_dps  16.4 for DK_IMU2TTL, whose firmware rescales the LSM6DSV16X's own
-#                     ±500 dps counts (57.1429) to a legacy convention — verified in its SDK
-#                     binary as `raw x 287 / 1000`. Leaving the default here reads angular
-#                     velocity at 28.7% of the truth and nothing reports an error.
-#   mount             the zero3 mounting: the board sits so the trunk is a +90 degree rotation
-#                     about Y from the chip's axes. Wrong by 90 degrees and the robot believes
-#                     it is falling over while standing still, which no electrical check catches.
-#                     Verify with `robotctl monitor`: upright [0,0,-1], nose down [+1,0,0],
-#                     on its side [0,±1,0].
+#   gyro_lsb_per_dps  57.142857 for the custom STM32G031 + LSM6DSV16X FT6 board's raw ±500 dps
+#                     counts at 17.50 mdps/count.
+#   mount             identity for the hip board installed level with +X forward and +Y left.
+#                     Verify gravity and all gyro axes on the assembled board before walking.
 #
 # Nothing here is HD-1910-specific in the `duck-control` sense — the daemon knows one set of
 # joint conventions — so if the actuators are replaced with XL330s, the two `[bus]` lines are
@@ -64,8 +59,8 @@ p_scale = 0.5
 [bus.imu]
 source = "bus"
 device_id = 200
-gyro_lsb_per_dps = 16.4
-mount = [0.7071067811865476, 0.0, 0.7071067811865476, 0.0]
+gyro_lsb_per_dps = 57.14285714285714
+mount = [1.0, 0.0, 0.0, 0.0]
 
 [policy]
 # Trained against P = 5 with DR on (0.5, 2.0), i.e. 2.5-10 on the wire.

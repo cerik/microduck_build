@@ -6,7 +6,7 @@
 
 ## 导出 Word
 - `python tools/doc-export/md_to_docx.py docs/bringup/02-舵机-配置与校准.md`
-- `python tools/doc-export/md_to_docx.py docs/policy/上板测试记录.md -o docs/manual_pdf/上板测试记录.docx`
+- `python tools/doc-export/md_to_docx.py docs/measurements/髋部FT6与HD1910行走适配.md`
 - `python tools/doc-export/md_to_docx.py docs/bringup --table-pagination keep`
 - `python tools/doc-export/md_to_docx.py --print-config`
 - 不带参数时读取脚本同目录 `md_to_docx.json`（仓库没有预置，需要时自建或用 `--config`）；优先级：命令行 > `MD_TO_DOCX_*` 环境变量 > 配置文件 > 内置默认值。

@@ -5,6 +5,7 @@
 #   ./build/02-make-package.sh --no-build      # reuse the aarch64 binaries already compiled
 #   ./build/02-make-package.sh --no-policies   # daemons only
 #   ./build/02-make-package.sh --no-ort        # do not bundle ONNX Runtime
+#   ./build/02-make-package.sh --profile radxa-hd1910 # use a different board profile
 #
 # Output:
 #   ./bundle/microduck-bundle-<sha7>-<YYYYMMDD-HHMMSS>-aarch64.tar.gz   鈫?copy this to the board
@@ -47,6 +48,7 @@ fi
 POLICIES=yes
 ORT=yes
 BUILD=yes
+PROFILE=radxa-hd1910
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-policies) POLICIES=no ;;
@@ -55,6 +57,7 @@ while [ $# -gt 0 ]; do
         # change when only the policies, the profile or the board-side installer do, and a
         # package built from those is 2 minutes instead of 40.
         --no-build)    BUILD=no ;;
+        --profile)     shift; [ $# -gt 0 ] || { echo '--profile requires a profile name' >&2; exit 2; }; PROFILE="$1" ;;
         -h|--help)     sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -175,7 +178,7 @@ fi
 # the failure that mattered (`Permission denied` on the bundler) was invisible until the process
 # had already exited. Output is the status.
 # shellcheck disable=SC2086  # the argument strings are word lists on purpose
-./scripts/make-deploy-bundle.sh --out dist --servo-web "$SERVO_WEB" $build_args $ort_args $policies_args ||
+./scripts/make-deploy-bundle.sh --out dist --profile "$PROFILE" --servo-web "$SERVO_WEB" $build_args $ort_args $policies_args ||
     die "make-deploy-bundle.sh failed — its output is above, not in a log file"
 
 sha7="$(git rev-parse --short=7 HEAD)"
@@ -204,7 +207,7 @@ cp "$tar" "$KIT/bundle/"
     printf 'microduck_desc = %s\n' "$(git log -1 --format=%s)"
     printf 'dirty          = %s\n' "$(git status --porcelain | wc -l | tr -d ' ')"
     printf 'built_at       = %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    printf 'profile        = radxa-hd1910\n'
+    printf 'profile        = %s\n' "$PROFILE"
     printf 'bundle         = %s\n' "$(basename "$tar")"
     printf 'bundle_sha256  = %s\n' "$(sha256sum "$tar" | cut -d' ' -f1)"
     if [ -d "$KIT/policies" ]; then

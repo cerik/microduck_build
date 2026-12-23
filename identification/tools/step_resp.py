@@ -116,11 +116,11 @@ def write_u8(fd, sid, addr, value):
 
 
 def write_u16(fd, sid, addr, value):
-    call(fd, sid, WRITE, [addr, (value >> 8) & 0xFF, value & 0xFF])
+    call(fd, sid, WRITE, [addr, value & 0xFF, (value >> 8) & 0xFF])
 
 
 def u16(data):
-    return (data[0] << 8) | data[1]
+    return data[0] | (data[1] << 8)
 
 
 def s16(data):
@@ -181,8 +181,11 @@ def main():
             os.close(fd)
         return 0
 
+    if not 0 < abs(a.step) <= 10:
+        raise SystemExit("--step must be non-zero and at most 10 degrees; verify mechanical clearance first")
     steps = int(round(a.step * 4096 / 360.0))
     fd = open_bus(a.port, a.baud)
+    torque_enabled = False
     try:
         r = call(fd, a.id, PING, [])
         if not r:
@@ -198,6 +201,7 @@ def main():
               % (a.step, steps, (base + steps) % 4096))
 
         write_u8(fd, a.id, REG_TORQUE, 1)
+        torque_enabled = True
         time.sleep(a.settle)
 
         # Re-read under torque: a limp leg hanging off a suspended robot settles, and the
@@ -221,6 +225,7 @@ def main():
                 dp += 4096
             rows.append((now - t0, dp))
         write_u8(fd, a.id, REG_TORQUE, 0)
+        torque_enabled = False
 
         print("# t_ms  err_counts")
         for t, dp in rows:
@@ -237,6 +242,11 @@ def main():
               % (t90 * 1000.0 if t90 == t90 else float("nan"),
                  peak * 360.0 / 4096, 100.0 * (peak - final) / steps if steps else 0.0))
     finally:
+        if torque_enabled:
+            try:
+                write_u8(fd, a.id, REG_TORQUE, 0)
+            except (OSError, SystemExit):
+                pass
         os.close(fd)
 
 

@@ -1,5 +1,5 @@
 // Display-only quaternion math. Coordinates are right handed, Z up; input is xyzw.
-export const DEFAULT_MOUNT = 'y90';
+export const DEFAULT_MOUNT = 'identity';
 export const STALE_MS = 1500;
 const identity = () => [0, 0, 0, 1];
 const finite = value => typeof value === 'number' && Number.isFinite(value);

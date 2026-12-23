@@ -1,10 +1,19 @@
-# docs · 文档索引
+# 当前构建与上机文档
 
-| 目录 | 内容 |
+本文档针对 Radxa Zero 3W、官方 HAT、HD-1910-C001 和髋部水平安装的 MD-HUB-IMU-01。硬件改动后的第一步不是重训，先完成接线、关节零位和 IMU 验收。
+
+| 任务 | 文档 |
 |---|---|
-| [`bringup/`](bringup/README.md) | 从散件到站起来：接线、舵机配置与校准、IMU、板端安装、Radxa 调试控制台 |
-| [`reference/`](reference/) · [`policy/`](policy/) | 本机配置快照：旧 0.17.2（2026-12-08）与当前 0.24.1 复现版（2026-12-15，无顶盖可走、装顶盖失败）；上板测试记录、训练参数与物理特性对照 |
-| [`measurements/`](measurements/) | 重心测量方法与实测/复核结果图 |
-| [`build/`](build/) | 编译机环境与交叉编译/部署记录 |
-| [`飞特资料/`](飞特资料/) | 飞特 SCS 协议、STS/SMS 内存表、十六进制指令生成表 |
-| 工具 | 舵机命令行 [`servo/tools/`](../servo/tools/)，网页 [`servo/servo-web/`](../servo/servo-web/)，IMU 探针 [`imu/tools/`](../imu/tools/)，策略分析 [`policy/tools/`](../policy/tools/) |
+| 新机接线和上机顺序 | [bringup/README.md](bringup/README.md) |
+| IMU、重心及系统辨识 | [髋部 FT6 与 HD-1910 实测指南](measurements/髋部FT6与HD1910行走适配.md) |
+| Radxa 镜像与服务部署 | [RadxaZero3W.md](bringup/05-RadxaZero3W.md) |
+| 构建和打包 | [编译机与部署](build/编译机与部署.md)、[Radxa deploy 套件](../radxa/deploy/README.md) |
+| 舵机协议与寄存器 | [飞特资料](飞特资料/README.md) |
+
+## 配置要点
+
+- 部署 profile 为 `radxa-hd1910`，其中身体 IMU 为 FT6 原始角速度比例 `57.142857`，水平安装 `mount=[1,0,0,0]`。
+- Radxa profile 和用户层配置不同步时，先检查 `/etc/robot/robotd.toml` 与 `/var/lib/robot/robotd.toml`，再启动控制策略。
+- 没有新机器的实测报告前，不要复制旧校准值、旧的重心数值或策略配置快照。
+
+旧的单机行走日志和部署快照已移除，因为它们记录的是不同 IMU、不同结构和一次性机器状态。

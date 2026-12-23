@@ -5,7 +5,7 @@
 | 项 | 规格 |
 |---|---|
 | 目标机 | Radxa Zero 3W（RK3566，aarch64），**Armbian trixie**（Debian 13，kernel vendor 6.1.115） |
-| 舵机 / IMU | Feetech HD-1910 ×15，STS v1 协议，**1 Mbps**；总线 IMU ID 200（`imu_to_dxl` / `DK_IMU2TTL`），`gyro_lsb_per_dps = 16.4` |
+| 舵机 / IMU | Feetech HD-1910 ×15，STS v1 协议，**1 Mbps**；MD-HUB-IMU-01 上 STM32G031 + LSM6DSV16X FT6，ID 200；默认 profile `radxa-hd1910` |
 | 编译机 | Ubuntu x86_64，Rust 1.94.1 + cargo-zigbuild + zig + aarch64 sysroot（Debian trixie） |
 | 源码 | 另一个 checkout `microduck`，默认 `~/dev/microduck`，用 `DUCK_REPO` 覆盖（**2026-12-11 起只认 GitHub 那份**） |
 | 示例地址 | 编译机 `192.168.3.130`（user/user）；板子 `192.168.3.182`（user/user，root/root），均为 DHCP |
@@ -42,11 +42,11 @@ sudo ~/duck-bundle/rescue/setup-console.sh --uart5  # 或 40pin 的 32/33（UART
 | 路径 | 作用 |
 |---|---|
 | `build/01-toolchain.sh` | 装/校验 rust 1.94.1、aarch64 target、cargo-zigbuild、zig、aarch64 sysroot；`--check` 只体检 |
-| `build/02-make-package.sh` | 汇总 `~/dev/exports` 的策略、可选 `ort/` 与 `../../servo/servo-web` 在线校准工具包，调源码仓 `scripts/make-deploy-bundle.sh` 出包并写 `VERSION`；`--no-build` 复用已编译二进制（只改脚本/策略时用，约 2 分钟） |
+| `build/02-make-package.sh` | 汇总 `~/dev/exports` 的策略、可选 `ort/` 与 `../../servo/servo-web` 在线校准工具包，调源码仓 `scripts/make-deploy-bundle.sh` 出包并写 `VERSION`；默认选 `radxa-hd1910`；`--no-build` 复用已编译二进制 |
 | `deploy.sh` | 编译机一条命令：传包 → 板端解包 → 装；`BOARD=` 换板子，`--app` 透传 `install.sh` |
 | `rescue/` | 救砖：USB-C / UART3 串口、eMMC 从零配置（`setup-console.sh` 装控制台，`--no-uart` 仅 USB-C） |
 | `config/` | 本套硬件配置副本，对照/灾难恢复 |
-| `docs/` | [部署手册](docs/部署手册.md)、[故障对照](docs/故障对照.md)、[实测记录](docs/实测记录.md) |
+| `docs/` | [部署手册](docs/部署手册.md)、[故障对照](docs/故障对照.md)、[整机适配与实测指南](../../docs/measurements/髋部FT6与HD1910行走适配.md) |
 | `pack.sh` | 整个目录连同产物冻成 `../radxa-deploy.tar.xz`，交给没有仓库的人 |
 | `head-limits.py` | 头部 4 颗舵机硬限位（写 EEPROM） |
 

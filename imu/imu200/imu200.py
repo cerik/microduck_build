@@ -35,7 +35,9 @@ READY_FRAMES = 25         # 主控累计（不是连续）25 帧有效四元数�
 NORM_SQ_MAX = 1.02        # imu.rs 的判据：半精度在满量程的舍入余量
 STALE_RUN_MAX = 25        # bus.rs: StaleImuTracker 连续 25 帧 12 字节完全相同 → 报 frozen
 TICK_BUDGET_MS = 6.0      # 架构文档 §5 第 4 项：一条 sync_read 读 16 个设备的预算
-MOUNT = (math.sqrt(0.5), 0.0, math.sqrt(0.5), 0.0)   # imu.rs: DEFAULT_MOUNT，绕 Y +90°
+# Current build: MD-HUB-IMU-01 installed level, +X forward, +Y left.
+# Override only when commissioning confirms a different physical orientation.
+MOUNT = (1.0, 0.0, 0.0, 0.0)
 
 JOINT_IDS = [20, 21, 22, 23, 24, 30, 31, 32, 33, 34, 10, 11, 12, 13, 14]
 FULL_IDS = [IMU_ID] + JOINT_IDS        # 主控每 tick 发的就是这个列表，200 在最前

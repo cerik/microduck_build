@@ -63,13 +63,13 @@
    ```
    空板（没接舵机/IMU）时 `robotctl health` 为 `degraded`、`imu not ready`、日志报 `motor register check failed ... is servo power on?`，**属正常**；接上 HAT/舵机/IMU 后变 15 颗在线 + `imu ready`。
 
-9. **核对配置**（`/etc/robot/robotd.toml`；安装器仅在文件不存在时写入模板 `profiles/radxa-hd1910.toml`，已有不覆盖）：模板已带本机实测默认值 `gain = 12`、`action_scale = 1.0`、`head_lowpass = 1.0`、`legs_lowpass = 1.0`、`[pickup] enabled = false`、`[media] source = "test"`，以及 `protocol = "feetech-sts"`、`port = "/dev/ttyS2"`、`baud_rate = 1000000`、`p_scale = 0.5`、`[bus.imu] source = "bus"`、`device_id = 200`、`gyro_lsb_per_dps = 16.4`、`mount = [0.7071067811865476, 0.0, 0.7071067811865476, 0.0]`。装完仍核对（`/var/lib/robot/robotd.toml` 用户层会逐键覆盖 `/etc`，两处都查）：
+9. **核对配置**。本机新装构建包默认选 `profiles/radxa-hd1910.toml`。如果 `/etc/robot/robotd.toml` 已存在，安装器保留原文件，不会自动换成新模板。检查系统层和用户覆盖层均没有旧值，特别核对 `[bus.imu]` 的 `gyro_lsb_per_dps = 57.14285714285714` 和 `mount = [1.0, 0.0, 0.0, 0.0]`。本项目当前使用此 profile；本地 `/etc/robot/robotd.toml` 与 `/var/lib/robot/robotd.toml` 都要检查是否覆盖这些值。
    ```bash
    grep -nE '^(gain|action_scale|head_lowpass|legs_lowpass)' /etc/robot/robotd.toml /var/lib/robot/robotd.toml
    ```
    看到 `gain = 12`、`action_scale = 1.0` 才接舵机上电；若是旧的 `40 / 1.1`，说明部署包来自未修复的源码，重新同步 `microduck` 到最新提交并重打包。改过配置后 `sudo systemctl restart robotd`。
 
-10. **接 HAT / 舵机 / IMU**：先断电接线（HAT 舵机口 JST EH 2.5 mm 与 HD-1910 AMP 2.0 脚序相反，须 1↔3 交叉，见 [01](01-整机接线.md)）。上电等 10 秒，`robotctl health` 应 15 颗 + `imu ready`；`robotctl monitor` 三姿态验收：直立 `[0,0,-1]`、低头 90° `[+1,0,0]`、侧躺 `[0,±1,0]`。不对改 `[bus.imu] mount` 后重启，**不要改策略**。
+10. **接 HAT / 舵机 / IMU**：断电核对集成板插头脚序和电池极性。上电后 `robotctl health` 应见 15 颗和 ID 200。用 [IMU 验收流程](03-IMU-安装与朝向.md)检查直立、前倾、侧倾及三轴旋转。未过前不要启用行走策略，不要凭单一姿态试四元数。
 
 11. **救急串口（装完当天做）**：包内自带 rescue：`scp -r ~/dev/microduck_build/radxa/deploy/rescue user@192.168.3.182:~/rescue`；板上 `cd ~/rescue && sudo ./setup-console.sh --no-uart && sudo reboot`；`--status` 应见 `usb-console` enabled/active、`/dev/ttyGS0`。USB-C 数据线接电脑出串口（Windows 如 COM12，115200）。详见 [06](06-RadxaZero3W-调试控制台.md)。
 
